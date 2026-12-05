@@ -108,6 +108,7 @@ async function createManagerState() {
 			orphanFiles: consistency.orphanFiles,
 			duplicateIds: consistency.duplicateIds,
 			duplicateFiles: consistency.duplicateFiles,
+			invalidSubjectDetails: consistency.invalidSubjectDetails.map(({ id }) => ({ id })),
 		},
 	};
 }
@@ -195,6 +196,11 @@ function createPhoto(id: string, fileName: string, value: unknown): GalleryPhoto
 	const year = optionalString(metadata.year, 'metadata.year');
 	const place = optionalString(metadata.place, 'metadata.place');
 	const subjects = cleanValues(asStringArray(metadata.subjects ?? [], 'metadata.subjects'));
+	const eventDetails = cleanValues(
+		asStringArray(metadata.eventDetails ?? [], 'metadata.eventDetails'),
+	);
+	if (eventDetails.length > 0 && !subjects.includes('Events'))
+		throw new Error('Event details require Subject = Events.');
 	const browse = asRecord(metadata.browse);
 	const photo: GalleryPhoto = {
 		id,
@@ -203,6 +209,7 @@ function createPhoto(id: string, fileName: string, value: unknown): GalleryPhoto
 			year: year ? [year] : [],
 			place: place ? [place] : [],
 			subject: subjects,
+			...(eventDetails.length > 0 ? { subject_detail: eventDetails } : {}),
 		},
 		browse: {
 			all: asBoolean(browse.all, 'browse.all'),
@@ -241,6 +248,16 @@ function normalizeUpdate(value: unknown): PhotoMetadataUpdate {
 		update.subjects = {
 			operation: operation as 'add' | 'remove' | 'replace',
 			values: cleanValues(asStringArray(subjects.values, 'subjects.values')),
+		};
+	}
+	if ('eventDetails' in input) {
+		const eventDetails = asRecord(input.eventDetails);
+		const operation = asString(eventDetails.operation, 'eventDetails.operation');
+		if (!['add', 'remove', 'replace'].includes(operation))
+			throw new Error('Event detail operation must be add, remove, or replace.');
+		update.eventDetails = {
+			operation: operation as 'add' | 'remove' | 'replace',
+			values: cleanValues(asStringArray(eventDetails.values, 'eventDetails.values')),
 		};
 	}
 	if (Object.keys(update).length === 0) throw new Error('Choose at least one field to update.');

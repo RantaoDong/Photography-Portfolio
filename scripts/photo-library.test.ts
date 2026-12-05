@@ -71,14 +71,67 @@ describe('photo library workflow', () => {
 		const first = createPhoto('photo-0001');
 		const second = {
 			...createPhoto('photo-0002'),
-			taxonomy: { year: ['2025'], place: ['Berlin'], subject: ['Architecture', 'Street'] },
+			taxonomy: {
+				year: ['2025'],
+				place: ['Berlin'],
+				subject: ['Architecture', 'Street', 'Events'],
+				subject_detail: ['Stockholm Pride 2026'],
+			},
 		};
 
 		expect(deriveMetadataOptions(createGallery([first, second]))).toEqual({
 			years: ['2026', '2025'],
 			places: ['Berlin', 'Stockholm'],
-			subjects: ['Architecture', 'Street'],
+			subjects: ['Architecture', 'Events', 'Street'],
+			eventDetails: ['Stockholm Pride 2026'],
 		});
+	});
+
+	it('supports explicit Event detail operations only for Event photographs', () => {
+		const base = createPhoto('photo-0001');
+		const eventPhoto = {
+			...base,
+			taxonomy: {
+				...base.taxonomy,
+				subject: ['Events'],
+				subject_detail: ['Stockholm Pride 2026'],
+			},
+		};
+		const gallery = createGallery([eventPhoto]);
+
+		const added = updateGalleryPhotos(gallery, [eventPhoto.id], {
+			eventDetails: { operation: 'add', values: ['Midsummer 2026'] },
+		});
+		expect(added.photos[0].taxonomy.subject_detail).toEqual([
+			'Stockholm Pride 2026',
+			'Midsummer 2026',
+		]);
+
+		const removed = updateGalleryPhotos(added, [eventPhoto.id], {
+			eventDetails: { operation: 'remove', values: ['Stockholm Pride 2026'] },
+		});
+		expect(removed.photos[0].taxonomy.subject_detail).toEqual(['Midsummer 2026']);
+
+		expect(() =>
+			updateGalleryPhotos(createGallery([createPhoto('photo-0002')]), ['photo-0002'], {
+				eventDetails: { operation: 'add', values: ['Midsummer 2026'] },
+			}),
+		).toThrow('Subject = Events');
+	});
+
+	it('reports Event details whose parent Subject is missing without deleting them', async () => {
+		const base = createPhoto('photo-0001');
+		const photo = {
+			...base,
+			taxonomy: {
+				...base.taxonomy,
+				subject_detail: ['Stockholm Pride 2026'],
+			},
+		};
+		const report = await checkConsistency(createGallery([photo]), photosDirectory);
+
+		expect(report.invalidSubjectDetails.map((item) => item.id)).toEqual(['photo-0001']);
+		expect(photo.taxonomy.subject_detail).toEqual(['Stockholm Pride 2026']);
 	});
 
 	it('updates All visibility independently from taxonomy dimensions', () => {

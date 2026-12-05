@@ -6,6 +6,7 @@ import type { GalleryPhoto } from '../galleryData.ts';
 import {
 	getBrowseDimensions,
 	getImages,
+	getSubjectDetailCategories,
 	ImageStoreError,
 	sortPhotosByYearDescending,
 } from '../imageStore.ts';
@@ -73,7 +74,27 @@ describe('Image Store', () => {
 		});
 		expect(architecture).toHaveLength(1);
 		expect(architecture[0].src).toEqual(landscape);
-		expect(architecture[0].taxonomy.subject).toEqual(['Landscape', 'Architecture']);
+		expect(architecture[0].taxonomy.subject).toEqual(['Landscape', 'Architecture', 'Events']);
+	});
+
+	it('derives and filters nested Event details without excluding untagged Events', async () => {
+		const details = await getSubjectDetailCategories('Events', GALLERY.VALID);
+		const allEvents = await getImages({
+			galleryPath: GALLERY.VALID,
+			dimension: 'subject',
+			category: 'events',
+		});
+		const pride = await getImages({
+			galleryPath: GALLERY.VALID,
+			dimension: 'subject',
+			category: 'events',
+			subjectDetail: 'stockholm-pride-2026',
+		});
+
+		expect(details).toEqual([{ id: 'stockholm-pride-2026', name: 'Stockholm Pride 2026' }]);
+		expect(allEvents).toHaveLength(2);
+		expect(pride).toHaveLength(1);
+		expect(pride[0].src).toEqual(landscape);
 	});
 
 	it('keeps a photo out of All while allowing it in a dimension', async () => {
@@ -122,6 +143,7 @@ describe('Image Store', () => {
 		]);
 		expect(dimensions.find((item) => item.id === 'subject')?.categories).toEqual([
 			{ id: 'architecture', name: 'Architecture' },
+			{ id: 'events', name: 'Events' },
 			{ id: 'landscape', name: 'Landscape' },
 			{ id: 'performance', name: 'Performance' },
 		]);

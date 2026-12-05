@@ -6,6 +6,7 @@ let libraryState = null;
 let selectedIds = new Set();
 let searchTerm = '';
 let browseFilter = 'all';
+let eventFilter = 'any';
 let visibilityFilter = 'public';
 let importDraft = null;
 let featuredOrderDraft = [];
@@ -32,6 +33,8 @@ const elements = {
 	featuredOrderList: document.querySelector('#featured-order-list'),
 	saveFeaturedOrder: document.querySelector('#save-featured-order-button'),
 	browseFilter: document.querySelector('#browse-filter'),
+	eventFilterField: document.querySelector('#event-filter-field'),
+	eventFilter: document.querySelector('#event-filter'),
 	visibilityFilter: document.querySelector('#visibility-filter'),
 };
 
@@ -53,6 +56,11 @@ document.querySelector('#search-input').addEventListener('input', (event) => {
 });
 elements.browseFilter.addEventListener('change', (event) => {
 	browseFilter = event.target.value;
+	if (!isEventsBrowseFilter()) eventFilter = 'any';
+	render();
+});
+elements.eventFilter.addEventListener('change', (event) => {
+	eventFilter = event.target.value;
 	renderLibrary();
 });
 elements.visibilityFilter.addEventListener('change', (event) => {
@@ -100,6 +108,7 @@ function filteredPhotos() {
 		if (visibilityFilter === 'public' && photo.published === false) return false;
 		if (visibilityFilter === 'hidden' && photo.published !== false) return false;
 		if (!matchesBrowseFilter(photo)) return false;
+		if (!matchesEventFilter(photo)) return false;
 		if (!searchTerm) return true;
 		return [
 			photo.id,
@@ -107,12 +116,32 @@ function filteredPhotos() {
 			...(photo.taxonomy?.year || []),
 			...(photo.taxonomy?.place || []),
 			...(photo.taxonomy?.subject || []),
+			...(photo.taxonomy?.subject_detail || []),
 		]
 			.filter(Boolean)
 			.join(' ')
 			.toLowerCase()
 			.includes(searchTerm);
 	});
+}
+
+function isEventsBrowseFilter() {
+	return browseFilter === `subject:${encodeURIComponent('Events')}`;
+}
+
+function matchesEventFilter(photo) {
+	if (!isEventsBrowseFilter() || eventFilter === 'any') return true;
+	const details = Array.isArray(photo.taxonomy?.subject_detail)
+		? photo.taxonomy.subject_detail
+		: [];
+	if (eventFilter === 'untagged') return details.length === 0;
+	const separator = eventFilter.indexOf(':');
+	if (separator === -1) return true;
+	const operation = eventFilter.slice(0, separator);
+	const value = decodeURIComponent(eventFilter.slice(separator + 1));
+	if (operation === 'tag') return details.includes(value);
+	if (operation === 'without') return !details.includes(value);
+	return true;
 }
 
 function matchesBrowseFilter(photo) {
@@ -153,6 +182,29 @@ function renderFilterOptions() {
 	browseFilter = available ? previous : 'all';
 	elements.browseFilter.value = browseFilter;
 	elements.visibilityFilter.value = visibilityFilter;
+	renderEventFilterOptions();
+}
+
+function renderEventFilterOptions() {
+	const visible = isEventsBrowseFilter();
+	elements.eventFilterField.hidden = !visible;
+	if (!visible) return;
+	const previous = eventFilter;
+	elements.eventFilter.innerHTML = [
+		'<option value="any">Event — Any</option>',
+		'<option value="untagged">Event — Untagged</option>',
+		...libraryState.options.eventDetails.map(
+			(value) =>
+				`<option value="tag:${encodeURIComponent(value)}">Event — ${escapeHtml(value)}</option>`,
+		),
+		...libraryState.options.eventDetails.map(
+			(value) =>
+				`<option value="without:${encodeURIComponent(value)}">Without — ${escapeHtml(value)}</option>`,
+		),
+	].join('');
+	const available = [...elements.eventFilter.options].some((option) => option.value === previous);
+	eventFilter = available ? previous : 'any';
+	elements.eventFilter.value = eventFilter;
 }
 
 function filterGroup(label, dimension, values) {
@@ -328,6 +380,11 @@ function renderEditor() {
 }
 
 function renderSingleEditor(photo) {
+	const isEvent = photo.taxonomy.subject.includes('Events');
+	const hasOrphanedEventDetails =
+		Array.isArray(photo.taxonomy.subject_detail) &&
+		photo.taxonomy.subject_detail.length > 0 &&
+		!isEvent;
 	elements.editor.innerHTML = `
 		<div>
 			<p class="eyebrow">Individual edit</p>
@@ -338,6 +395,8 @@ function renderSingleEditor(photo) {
 				${selectField('single-year', 'Year', libraryState.options.years, photo.taxonomy.year[0] || '', 'year')}
 				${selectField('single-place', 'Place', libraryState.options.places, photo.taxonomy.place[0] || '', 'place')}
 				${subjectField('single-subjects', photo.taxonomy.subject, 'single')}
+				${isEvent ? eventDetailField('single-event-details', photo.taxonomy.subject_detail ?? [], 'single') : ''}
+				${hasOrphanedEventDetails ? '<p class="warning-note">This photo has Event detail metadata but does not include Subject = Events. Add Events before editing those values.</p>' : ''}
 				${booleanChecks('single', photo.browse, photo.featured, photo.published !== false)}
 				<button class="button primary" type="submit">Save metadata</button>
 			</form>
@@ -361,6 +420,12 @@ function renderSingleEditor(photo) {
 			featured: checked('#single-featured'),
 			published: checked('#single-published'),
 		};
+		if (isEvent) {
+			update.eventDetails = {
+				operation: 'replace',
+				values: checkedValues('#single-event-details'),
+			};
+		}
 		await mutate('/api/update', { ids: [photo.id], update }, 'Metadata saved.');
 	});
 }
@@ -379,6 +444,17 @@ function renderBatchEditor(photos) {
 	const browseSubject = commonValue(photos.map((photo) => photo.browse.subject));
 	const featured = commonValue(photos.map((photo) => photo.featured));
 	const published = commonValue(photos.map((photo) => photo.published !== false));
+	const allEvents = photos.every((photo) => photo.taxonomy.subject.includes('Events'));
+	const someEvents = photos.some((photo) => photo.taxonomy.subject.includes('Events'));
+	const eventDetailState = allEvents
+		? commonValue(
+				photos.map((photo) => [...(photo.taxonomy.subject_detail ?? [])].sort().join('\u0000')),
+			)
+		: undefined;
+	const commonEventDetails =
+		eventDetailState === undefined || eventDetailState === ''
+			? []
+			: eventDetailState.split('\u0000');
 
 	elements.editor.innerHTML = `
 		<div>
@@ -397,6 +473,21 @@ function renderBatchEditor(photos) {
 					</select>
 					<div class="field-group">${subjectField('batch-subjects', commonSubjects, 'batch')}</div>
 				</div>
+				${
+					allEvents
+						? `<div class="field">
+							<label for="batch-event-operation">Event details${eventDetailState === undefined ? ' — mixed' : ''}</label>
+							<select id="batch-event-operation">
+								<option value="add" ${eventDetailState === undefined ? 'selected' : ''}>Add selected Event details</option>
+								<option value="remove">Remove selected Event details</option>
+								<option value="replace" ${eventDetailState !== undefined ? 'selected' : ''}>Replace Event detail list</option>
+							</select>
+							<div class="field-group">${eventDetailField('batch-event-details', commonEventDetails, 'batch')}</div>
+						</div>`
+						: someEvents
+							? '<p class="warning-note">Event detail editing is disabled because this selection mixes Event and non-Event photographs.</p>'
+							: ''
+				}
 				${batchBoolean('batch-browse-all', 'Show in All', browseAll)}
 				${batchBoolean('batch-browse-year', 'Show in Year', browseYear)}
 				${batchBoolean('batch-browse-place', 'Show in Place', browsePlace)}
@@ -415,6 +506,12 @@ function renderBatchEditor(photos) {
 				values: checkedValues('#batch-subjects'),
 			},
 		};
+		if (allEvents) {
+			update.eventDetails = {
+				operation: valueOf('#batch-event-operation'),
+				values: checkedValues('#batch-event-details'),
+			};
+		}
 		for (const field of ['year', 'place']) {
 			const value = valueOf(`#batch-${field}`);
 			if (value !== mixedValue) update[field] = value;
@@ -488,6 +585,21 @@ function subjectField(id, selected, context) {
 	</div>`;
 }
 
+function eventDetailField(id, selected, context, subjectTarget) {
+	const values = [...new Set([...selected, ...libraryState.options.eventDetails])].sort();
+	const choices = values
+		.map(
+			(value) =>
+				`<label class="subject-chip"><input type="checkbox" value="${escapeHtml(value)}" ${selected.includes(value) ? 'checked' : ''} />${escapeHtml(value)}</label>`,
+		)
+		.join('');
+	return `<div class="field" id="${id}" ${subjectTarget ? `data-event-subject-target="${subjectTarget}" ${selected.length === 0 ? 'hidden' : ''}` : ''}>
+		<span class="field-label">Event</span>
+		<div class="subject-options">${choices || '<span class="field-note">No Event details yet.</span>'}</div>
+		<button type="button" class="button secondary small" data-new-event="${context}" data-event-target="${id}">+ New Event</button>
+	</div>`;
+}
+
 function booleanChecks(prefix, browse, featured, published) {
 	return `<div class="field-group">
 		<label class="check-row"><input id="${prefix}-browse-all" type="checkbox" ${browse.all !== false ? 'checked' : ''} /> Show in All</label>
@@ -524,17 +636,48 @@ function wireNewValueButtons(container) {
 			}
 		});
 	});
+	container.querySelectorAll('[data-new-event]').forEach((button) => {
+		button.addEventListener('click', () => {
+			const value = requestNewValue('eventDetail');
+			if (!value) return;
+			const options = document.querySelector(`#${button.dataset.eventTarget} .subject-options`);
+			options.querySelector('.field-note')?.remove();
+			if (![...options.querySelectorAll('input')].some((input) => input.value === value)) {
+				const label = document.createElement('label');
+				label.className = 'subject-chip';
+				label.innerHTML = `<input type="checkbox" value="${escapeHtml(value)}" checked />${escapeHtml(value)}`;
+				options.append(label);
+			}
+		});
+	});
+	container.querySelectorAll('[data-event-subject-target]').forEach((field) => {
+		const target = `#${field.dataset.eventSubjectTarget}`;
+		const updateVisibility = () => {
+			field.hidden = !checkedValues(target).includes('Events');
+		};
+		container
+			.querySelectorAll(`${target} input[type="checkbox"]`)
+			.forEach((input) => input.addEventListener('change', updateVisibility));
+		updateVisibility();
+	});
 }
 
 function requestNewValue(kind) {
-	const labels = { year: 'year', place: 'place', subject: 'subject' };
+	const labels = { year: 'year', place: 'place', subject: 'subject', eventDetail: 'Event' };
 	const value = window.prompt(`New ${labels[kind]}:`)?.trim();
 	if (!value) return null;
 	if (kind === 'year' && !/^[1-9]\d{3}$/.test(value)) {
 		showNotice('Year must contain four digits.', true);
 		return null;
 	}
-	const key = kind === 'year' ? 'years' : kind === 'place' ? 'places' : 'subjects';
+	const key =
+		kind === 'year'
+			? 'years'
+			: kind === 'place'
+				? 'places'
+				: kind === 'eventDetail'
+					? 'eventDetails'
+					: 'subjects';
 	if (!libraryState.options[key].includes(value)) libraryState.options[key].push(value);
 	return value;
 }
@@ -560,6 +703,11 @@ function openStatus() {
 		statusGroup('Image files without metadata', report.orphanFiles, (item) => item),
 		statusGroup('Duplicate photo IDs', report.duplicateIds, (item) => item),
 		statusGroup('Duplicate metadata filenames', report.duplicateFiles, (item) => item),
+		statusGroup(
+			'Event details without Subject = Events',
+			report.invalidSubjectDetails,
+			(item) => item.id,
+		),
 	].join('');
 	if (report.missingFiles.length > 0) {
 		elements.statusContent.insertAdjacentHTML(
@@ -649,6 +797,7 @@ function emptyMetadata() {
 		year: '',
 		place: '',
 		subjects: [],
+		eventDetails: [],
 		browse: { all: true, year: true, place: true, subject: true },
 		featured: false,
 		published: true,
@@ -718,6 +867,7 @@ function importMetadataFields(prefix, metadata) {
 		${selectField(`${prefix}-year`, 'Year', libraryState.options.years, metadata.year, 'year')}
 		${selectField(`${prefix}-place`, 'Place', libraryState.options.places, metadata.place, 'place')}
 		${subjectField(`${prefix}-subjects`, metadata.subjects, prefix)}
+		${eventDetailField(`${prefix}-event-details`, metadata.eventDetails ?? [], prefix, `${prefix}-subjects`)}
 		${booleanChecks(prefix, metadata.browse, metadata.featured, metadata.published)}`;
 }
 
@@ -747,10 +897,12 @@ function openImportOverride(name) {
 }
 
 function readImportMetadata(prefix) {
+	const subjects = checkedValues(`#${prefix}-subjects`);
 	return {
 		year: valueOf(`#${prefix}-year`),
 		place: valueOf(`#${prefix}-place`),
-		subjects: checkedValues(`#${prefix}-subjects`),
+		subjects,
+		eventDetails: subjects.includes('Events') ? checkedValues(`#${prefix}-event-details`) : [],
 		browse: {
 			all: checked(`#${prefix}-browse-all`),
 			year: checked(`#${prefix}-browse-year`),
@@ -821,6 +973,8 @@ function validateMetadata(metadata) {
 		if (metadata.browse[dimension] && !hasValue)
 			throw new Error(`Show in ${capitalize(dimension)} requires a ${dimension} value.`);
 	}
+	if (metadata.eventDetails.length > 0 && !metadata.subjects.includes('Events'))
+		throw new Error('Event details require Subject = Events.');
 }
 
 async function mutate(route, payload, successMessage) {
@@ -879,6 +1033,7 @@ function importSummary(metadata) {
 			metadata.year || 'No year',
 			metadata.place || 'No place',
 			metadata.subjects.join(', ') || 'No subject',
+			metadata.eventDetails.join(', ') || '',
 		].join(' | '),
 		`Visible in: ${visible || 'Nowhere'}`,
 		metadata.featured ? 'Featured' : '',

@@ -1,6 +1,7 @@
 import path from 'path';
 import {
 	browseDimensionIds,
+	type BrowseCategory,
 	type BrowseDimensionId,
 	type BrowseDimensionWithCategories,
 	type GalleryData,
@@ -31,6 +32,7 @@ export interface GetImagesOptions {
 	galleryPath?: string;
 	dimension?: BrowseDimensionId;
 	category?: string;
+	subjectDetail?: string;
 	featuredOnly?: boolean;
 }
 
@@ -69,6 +71,22 @@ export const getBrowseDimensions = async (
 	});
 };
 
+export const getSubjectDetailCategories = async (
+	parentSubject: string,
+	galleryPath: string = defaultGalleryPath,
+): Promise<BrowseCategory[]> => {
+	const gallery = await loadGalleryData(galleryPath);
+	const names = new Set<string>();
+	for (const photo of gallery.photos) {
+		if (photo.published === false || !photo.browse.subject) continue;
+		if (!photo.taxonomy.subject.includes(parentSubject)) continue;
+		for (const value of photo.taxonomy.subject_detail ?? []) names.add(value);
+	}
+	return [...names]
+		.map((name) => ({ id: toCategorySlug(name), name }))
+		.sort((a, b) => a.name.localeCompare(b.name));
+};
+
 export const isBrowseDimensionId = (value: string): value is BrowseDimensionId =>
 	(browseDimensionIds as readonly string[]).includes(value);
 
@@ -94,7 +112,7 @@ const loadGalleryData = async (galleryPath: string): Promise<GalleryData> => {
 };
 
 function filterPhotos(photos: GalleryPhoto[], options: GetImagesOptions) {
-	const { dimension, category, featuredOnly } = options;
+	const { dimension, category, subjectDetail, featuredOnly } = options;
 	let result = photos;
 	result = result.filter((photo) => photo.published !== false);
 
@@ -104,12 +122,22 @@ function filterPhotos(photos: GalleryPhoto[], options: GetImagesOptions) {
 	if (category && !dimension) {
 		throw new ImageStoreError('A dimension is required for category filtering');
 	}
+	if (subjectDetail && (dimension !== 'subject' || !category)) {
+		throw new ImageStoreError('A subject category is required for subject detail filtering');
+	}
 
 	if (dimension) {
 		result = result.filter((photo) => photo.browse[dimension]);
 		if (category) {
 			result = result.filter((photo) =>
 				photo.taxonomy[dimension].some((value) => toCategorySlug(value) === category),
+			);
+		}
+		if (subjectDetail) {
+			result = result.filter((photo) =>
+				(photo.taxonomy.subject_detail ?? []).some(
+					(value) => toCategorySlug(value) === subjectDetail,
+				),
 			);
 		}
 	}
@@ -209,6 +237,19 @@ function validateGalleryData(gallery: GalleryData) {
 				);
 			}
 		}
+		if (
+			photo.taxonomy.subject_detail !== undefined &&
+			!Array.isArray(photo.taxonomy.subject_detail)
+		) {
+			throw new ImageStoreError(`Photo ${photo.id} taxonomy.subject_detail must be an array`);
+		}
+		for (const value of photo.taxonomy.subject_detail ?? []) {
+			if (typeof value !== 'string' || !value.trim()) {
+				throw new ImageStoreError(
+					`Photo ${photo.id} taxonomy.subject_detail values must be non-empty strings`,
+				);
+			}
+		}
 		if (photo.browse.all !== undefined && typeof photo.browse.all !== 'boolean') {
 			throw new ImageStoreError(`Photo ${photo.id} browse.all must be a boolean`);
 		}
@@ -248,6 +289,29 @@ function validateCategorySlugs(gallery: GalleryData) {
 				if (existing && existing !== value) {
 					throw new ImageStoreError(
 						`${dimensionId} categories "${existing}" and "${value}" share the slug "${slug}"`,
+					);
+				}
+				slugs.set(slug, value);
+			}
+		}
+	}
+
+	const detailSlugsBySubject = new Map<string, Map<string, string>>();
+	for (const photo of gallery.photos) {
+		if (!photo.browse.subject) continue;
+		for (const subject of photo.taxonomy.subject) {
+			let slugs = detailSlugsBySubject.get(subject);
+			if (!slugs) {
+				slugs = new Map<string, string>();
+				detailSlugsBySubject.set(subject, slugs);
+			}
+			for (const value of photo.taxonomy.subject_detail ?? []) {
+				const slug = toCategorySlug(value);
+				if (!slug) throw new ImageStoreError(`Invalid empty subject detail on ${photo.id}`);
+				const existing = slugs.get(slug);
+				if (existing && existing !== value) {
+					throw new ImageStoreError(
+						`Subject details "${existing}" and "${value}" under "${subject}" share the slug "${slug}"`,
 					);
 				}
 				slugs.set(slug, value);

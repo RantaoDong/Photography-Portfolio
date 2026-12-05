@@ -1,22 +1,46 @@
 ---
 import MainLayout from '../../layouts/MainLayout.astro';
 import PhotoGrid from '../../components/PhotoGrid.astro';
-import { getBrowseDimensions, getImages, isBrowseDimensionId } from '../../data/imageStore';
+import {
+	getBrowseDimensions,
+	getImages,
+	getSubjectDetailCategories,
+	isBrowseDimensionId,
+} from '../../data/imageStore';
 
 const browseDimensions = await getBrowseDimensions();
 const { collection } = Astro.params;
-const [dimensionParam, categoryParam] = collection?.split('/') ?? [];
+const [dimensionParam, categoryParam, subjectDetailParam] = collection?.split('/') ?? [];
 const activeDimension =
 	dimensionParam && isBrowseDimensionId(dimensionParam) ? dimensionParam : undefined;
 const activeCategory = activeDimension ? categoryParam : undefined;
 const activeDimensionData = browseDimensions.find((dimension) => dimension.id === activeDimension);
+const activeCategoryData = activeDimensionData?.categories.find(
+	(category) => category.id === activeCategory,
+);
+const nestedSubject =
+	activeDimension === 'subject' && activeCategoryData?.name === 'Events'
+		? activeCategoryData.name
+		: undefined;
+const subjectDetailCategories = nestedSubject
+	? await getSubjectDetailCategories(nestedSubject)
+	: [];
+const activeSubjectDetail = nestedSubject ? subjectDetailParam : undefined;
 const images = activeDimension
-	? await getImages({ dimension: activeDimension, category: activeCategory })
+	? await getImages({
+			dimension: activeDimension,
+			category: activeCategory,
+			subjectDetail: activeSubjectDetail,
+		})
 	: await getImages();
 const base = import.meta.env.BASE_URL;
 
 export const getStaticPaths = async () => {
 	const dimensions = await getBrowseDimensions();
+	const events = dimensions
+		.find((dimension) => dimension.id === 'subject')
+		?.categories.find((category) => category.name === 'Events');
+	const eventDetails = events ? await getSubjectDetailCategories(events.name) : [];
 	return [
 		{ params: { collection: undefined } },
 		...dimensions.map((dimension) => ({
@@ -27,6 +51,11 @@ export const getStaticPaths = async () => {
 				params: { collection: `${dimension.id}/${category.id}` },
 			})),
 		),
+		...(events
+			? eventDetails.map((detail) => ({
+					params: { collection: `subject/${events.id}/${detail.id}` },
+				}))
+			: []),
 	];
 };
 ---
@@ -111,6 +140,45 @@ export const getStaticPaths = async () => {
 											} transition-all`}
 										>
 											{category.name}
+										</div>
+									</a>
+								))}
+							</div>
+						)
+					}
+
+					{
+						nestedSubject && subjectDetailCategories.length > 0 && (
+							<div class="flex flex-wrap gap-2 justify-center mt-4" aria-label="Event filters">
+								<a
+									href={`${base}/collections/subject/${activeCategoryData?.id}`}
+									data-gallery-filter
+									aria-current={!activeSubjectDetail ? 'page' : undefined}
+								>
+									<div
+										class={`px-4 py-2 border ${
+											!activeSubjectDetail
+												? 'border-black bg-black text-white'
+												: 'border-gray-200 text-gray-700 hover:border-gray-300'
+										} transition-all`}
+									>
+										All Events
+									</div>
+								</a>
+								{subjectDetailCategories.map((detail) => (
+									<a
+										href={`${base}/collections/subject/${activeCategoryData?.id}/${detail.id}`}
+										data-gallery-filter
+										aria-current={detail.id === activeSubjectDetail ? 'page' : undefined}
+									>
+										<div
+											class={`px-4 py-2 border ${
+												detail.id === activeSubjectDetail
+													? 'border-black bg-black text-white'
+													: 'border-gray-200 text-gray-700 hover:border-gray-300'
+											} transition-all`}
+										>
+											{detail.name}
 										</div>
 									</a>
 								))}

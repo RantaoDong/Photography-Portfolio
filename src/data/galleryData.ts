@@ -20,7 +20,10 @@ export interface BrowseDimensionWithCategories extends BrowseDimension {
 	categories: BrowseCategory[];
 }
 
-export type PhotoTaxonomy = Record<BrowseDimensionId, string[]>;
+export type PhotoTaxonomy = Record<BrowseDimensionId, string[]> & {
+	/** Optional second-level labels interpreted in the context of a photo's Subject values. */
+	subject_detail?: string[];
+};
 export type BrowseVisibility = Record<BrowseDimensionId, boolean> & {
 	/** Controls visibility on the gallery's top-level All page. Missing means visible. */
 	all?: boolean;

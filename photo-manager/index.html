@@ -24,12 +24,18 @@
 		<section class="toolbar" aria-label="Library controls">
 			<label class="search-field">
 				<span class="sr-only">Search photographs</span>
-				<input id="search-input" type="search" placeholder="Search ID, place, or subject…" />
+				<input id="search-input" type="search" placeholder="Search ID, place, subject, or event…" />
 			</label>
 			<label class="filter-field">
 				<span class="sr-only">Browse gallery view</span>
 				<select id="browse-filter" aria-label="Browse gallery view">
 					<option value="all">All photographs</option>
+				</select>
+			</label>
+			<label id="event-filter-field" class="filter-field" hidden>
+				<span class="sr-only">Filter Events by event tag</span>
+				<select id="event-filter" aria-label="Event tag filter">
+					<option value="any">Event — Any</option>
 				</select>
 			</label>
 			<label class="filter-field visibility-filter">

@@ -43,7 +43,7 @@ npm run photo:manage
 
 The command binds to `127.0.0.1`, opens the manager in the default browser, and stops with `Ctrl+C`. The manager is not included in the public Astro build. It provides thumbnail browsing, incoming-photo import, individual and batch metadata editing, dynamic taxonomy options, gallery-preview filters, visibility controls, safe deletion, and consistency reporting.
 
-Year, Place, and Subject choices are derived directly from `src/gallery/gallery.yaml`. New values become reusable after they are assigned and saved. Batch editing saves the values shown in the form without separate enable checkboxes. A mixed field keeps each photograph's existing value until a replacement is selected; subjects retain explicit add, remove, and replace operations.
+Year, Place, Subject, and Event detail choices are derived directly from `src/gallery/gallery.yaml`. New values become reusable after they are assigned and saved. Event controls appear only for Event photographs, and the Events library view adds Any, Untagged, matching, and “Without” filters. Batch editing saves the values shown in the form without separate enable checkboxes. A mixed field keeps each photograph's existing value until a replacement is selected; subjects and Event details retain explicit add, remove, and replace operations.
 
 The library can be filtered using the same All, Year, Place, and Subject visibility rules used by the public gallery. It also provides Featured and Not featured views. Separate publication filters show public, hidden, or all photographs, and the Missing metadata group finds photographs without Year, Place, or Subject values.
 
@@ -260,7 +260,8 @@ All photo metadata remains in one YAML file. Titles, descriptions, technical dat
   taxonomy:
     year: ['2026']
     place: [Stockholm]
-    subject: [Street]
+    subject: [Events]
+    subject_detail: [Stockholm Pride 2026]
   browse:
     all: true
     year: true
@@ -271,7 +272,7 @@ All photo metadata remains in one YAML file. Titles, descriptions, technical dat
   features: {}
 ```
 
-`taxonomy` records a photograph's attributes. The corresponding `browse` flags independently control whether it appears on the All page or under each browsing dimension. Missing `browse.all` values are treated as `true` for backward compatibility. New manager imports default All, Year, Place, and Subject visibility to `true`. Set `featured: true` to show a photograph in the homepage featured section.
+`taxonomy` records a photograph's attributes. Optional `subject_detail` is a shallow array interpreted in the context of `subject`; it is not a top-level browsing dimension. The public gallery currently exposes it as a nested filter only under Subject → Events, while All Events still includes photographs with no detail. The corresponding `browse` flags independently control whether a photograph appears on the All page or under each browsing dimension. Missing `browse.all` values are treated as `true` for backward compatibility. New manager imports default All, Year, Place, and Subject visibility to `true`. Set `featured: true` to show a photograph in the homepage featured section.
 
 Set `published: false` to hide a photograph from the public site without deleting its image or metadata. The local manager can make it public again later. Permanent deletion remains a separate preview-and-confirm action.
 

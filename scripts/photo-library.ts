@@ -24,12 +24,14 @@ export interface ConsistencyReport {
 	orphanFiles: string[];
 	duplicateIds: string[];
 	duplicateFiles: string[];
+	invalidSubjectDetails: GalleryPhoto[];
 }
 
 export interface MetadataOptions {
 	years: string[];
 	places: string[];
 	subjects: string[];
+	eventDetails: string[];
 }
 
 export interface SubjectUpdate {
@@ -41,6 +43,7 @@ export interface PhotoMetadataUpdate {
 	year?: string | null;
 	place?: string | null;
 	subjects?: SubjectUpdate;
+	eventDetails?: SubjectUpdate;
 	browse?: Partial<GalleryPhoto['browse']>;
 	featured?: boolean;
 	published?: boolean;
@@ -136,6 +139,12 @@ export async function checkConsistency(
 		duplicateFiles: findDuplicates(
 			gallery.photos.map((photo) => normalizeMetadataPath(photo.file)),
 		),
+		invalidSubjectDetails: gallery.photos.filter(
+			(photo) =>
+				Array.isArray(photo.taxonomy?.subject_detail) &&
+				photo.taxonomy.subject_detail.length > 0 &&
+				!photo.taxonomy?.subject?.includes('Events'),
+		),
 	};
 }
 
@@ -147,6 +156,13 @@ export function deriveMetadataOptions(gallery: GalleryData): MetadataOptions {
 		places: collectValues(gallery.photos.flatMap((photo) => photo.taxonomy?.place ?? [])).sort(),
 		subjects: collectValues(
 			gallery.photos.flatMap((photo) => photo.taxonomy?.subject ?? []),
+		).sort(),
+		eventDetails: collectValues(
+			gallery.photos.flatMap((photo) =>
+				photo.taxonomy?.subject?.includes('Events') && Array.isArray(photo.taxonomy.subject_detail)
+					? photo.taxonomy.subject_detail
+					: [],
+			),
 		).sort(),
 	};
 }
@@ -170,6 +186,9 @@ export function updateGalleryPhotos(
 				year: [...photo.taxonomy.year],
 				place: [...photo.taxonomy.place],
 				subject: [...photo.taxonomy.subject],
+				...(photo.taxonomy.subject_detail
+					? { subject_detail: [...photo.taxonomy.subject_detail] }
+					: {}),
 			},
 			browse: { ...photo.browse, ...update.browse },
 		};
@@ -186,6 +205,25 @@ export function updateGalleryPhotos(
 				const removed = new Set(values);
 				updated.taxonomy.subject = updated.taxonomy.subject.filter((value) => !removed.has(value));
 			}
+		}
+		if (update.eventDetails) {
+			const values = collectValues(update.eventDetails.values);
+			if (
+				update.eventDetails.operation !== 'remove' &&
+				values.length > 0 &&
+				!updated.taxonomy.subject.includes('Events')
+			) {
+				throw new Error('Event details can only be assigned to photographs with Subject = Events.');
+			}
+			const current = updated.taxonomy.subject_detail ?? [];
+			if (update.eventDetails.operation === 'replace') updated.taxonomy.subject_detail = values;
+			if (update.eventDetails.operation === 'add')
+				updated.taxonomy.subject_detail = collectValues([...current, ...values]);
+			if (update.eventDetails.operation === 'remove') {
+				const removed = new Set(values);
+				updated.taxonomy.subject_detail = current.filter((value) => !removed.has(value));
+			}
+			if (updated.taxonomy.subject_detail.length === 0) delete updated.taxonomy.subject_detail;
 		}
 		if (update.featured !== undefined) updated.featured = update.featured;
 		if (update.published !== undefined) updated.published = update.published;
@@ -417,6 +455,15 @@ export function validateGallery(gallery: GalleryData) {
 				throw new Error(`${photo.id} is missing browse.${dimension}.`);
 			if (photo.browse[dimension] && photo.taxonomy[dimension].length === 0)
 				throw new Error(`${photo.id} cannot be visible in ${dimension} without a value.`);
+		}
+		if (
+			photo.taxonomy.subject_detail !== undefined &&
+			!Array.isArray(photo.taxonomy.subject_detail)
+		)
+			throw new Error(`${photo.id}.taxonomy.subject_detail must be an array when provided.`);
+		for (const value of photo.taxonomy.subject_detail ?? []) {
+			if (typeof value !== 'string' || !value.trim())
+				throw new Error(`${photo.id}.taxonomy.subject_detail values must be non-empty strings.`);
 		}
 		if (photo.browse.all !== undefined && typeof photo.browse.all !== 'boolean')
 			throw new Error(`${photo.id}.browse.all must be true or false when provided.`);

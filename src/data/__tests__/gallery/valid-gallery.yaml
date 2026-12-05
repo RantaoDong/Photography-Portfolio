@@ -28,7 +28,7 @@ photos:
     taxonomy:
       year: ['2025']
       place: [Stockholm]
-      subject: [Performance]
+      subject: [Performance, Events]
     browse:
       all: true
       year: false
@@ -44,7 +44,8 @@ photos:
     taxonomy:
       year: ['2024']
       place: [Berlin]
-      subject: [Landscape, Architecture]
+      subject: [Landscape, Architecture, Events]
+      subject_detail: [Stockholm Pride 2026]
     browse:
       all: false
       year: true
