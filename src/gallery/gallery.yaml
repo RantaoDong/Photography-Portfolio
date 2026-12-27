@@ -157,8 +157,9 @@ photos:
       year: true
       place: true
       subject: true
+      all: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0009
@@ -346,8 +347,9 @@ photos:
       year: true
       place: true
       subject: true
+      all: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0020
@@ -467,8 +469,9 @@ photos:
       year: true
       place: true
       subject: true
+      all: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0027
@@ -1515,7 +1518,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0084
@@ -1569,7 +1572,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0087
@@ -2403,7 +2406,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0132
@@ -8223,7 +8226,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0454
@@ -8313,7 +8316,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0459
@@ -8331,7 +8334,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0460
@@ -8439,7 +8442,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0466
@@ -8493,7 +8496,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0469
@@ -8655,7 +8658,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0478
@@ -8673,7 +8676,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0479
@@ -8979,7 +8982,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0496
@@ -9015,7 +9018,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0498
@@ -9087,7 +9090,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0502
@@ -9177,7 +9180,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0507
@@ -9213,7 +9216,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0509
@@ -9379,7 +9382,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0518
@@ -9397,7 +9400,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0519
@@ -9475,7 +9478,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0523
@@ -9743,7 +9746,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0537
@@ -9834,7 +9837,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0542
@@ -9852,7 +9855,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0543
@@ -9943,7 +9946,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0548
@@ -10015,7 +10018,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0552
@@ -10033,7 +10036,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0553
@@ -10069,7 +10072,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0555
@@ -10303,7 +10306,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0568
@@ -10357,7 +10360,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0571
@@ -10491,7 +10494,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0578
@@ -10511,7 +10514,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0579
@@ -10571,7 +10574,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0582
@@ -10671,7 +10674,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0587
@@ -10691,7 +10694,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0588
@@ -10711,7 +10714,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0589
@@ -11319,7 +11322,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0622
@@ -11338,7 +11341,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0623
@@ -11395,7 +11398,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0626
@@ -11434,7 +11437,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0628
@@ -11474,7 +11477,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0630
@@ -11594,7 +11597,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0636
@@ -12068,7 +12071,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0661
@@ -12104,7 +12107,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0663
@@ -12364,6 +12367,78 @@ photos:
         - '2026'
       place:
         - Stockholm
+      subject:
+        - Street/City
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0677
+    file: photos/photo-0677.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - WashingtonDC
+      subject:
+        - Street/City
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0678
+    file: photos/photo-0678.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - WashingtonDC
+      subject:
+        - Street/City
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0679
+    file: photos/photo-0679.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - WashingtonDC
+      subject:
+        - Street/City
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0680
+    file: photos/photo-0680.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - NewYork
       subject:
         - Street/City
     browse:
