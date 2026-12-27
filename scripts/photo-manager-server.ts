@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import sharp from 'sharp';
-import type { GalleryPhoto } from '../src/data/galleryData.ts';
+import type { GalleryPhoto, PhotoTaxonomy } from '../src/data/galleryData.ts';
 import {
 	checkConsistency,
 	commitImport,
@@ -90,9 +90,13 @@ async function createManagerState() {
 	const { gallery, revision } = await readGallerySnapshot(libraryPaths.metadataFile, false);
 	const consistency = await checkConsistency(gallery);
 	const incoming = await findIncomingPhotos();
+	const photos = gallery.photos.map((photo) => ({
+		...photo,
+		taxonomy: managerTaxonomy(photo.taxonomy),
+	}));
 	return {
 		revision,
-		photos: gallery.photos.map((photo) => ({
+		photos: photos.map((photo) => ({
 			...photo,
 			imageUrl: `/media?kind=photo&file=${encodeURIComponent(photo.file)}&size=thumb`,
 			previewUrl: `/media?kind=photo&file=${encodeURIComponent(photo.file)}&size=preview`,
@@ -102,7 +106,7 @@ async function createManagerState() {
 			imageUrl: `/media?kind=incoming&file=${encodeURIComponent(path.basename(file))}&size=thumb`,
 			previewUrl: `/media?kind=incoming&file=${encodeURIComponent(path.basename(file))}&size=preview`,
 		})),
-		options: deriveMetadataOptions(gallery),
+		options: deriveMetadataOptions({ ...gallery, photos }),
 		consistency: {
 			missingFiles: consistency.missingFiles.map(({ id, file }) => ({ id, file })),
 			orphanFiles: consistency.orphanFiles,
@@ -110,6 +114,23 @@ async function createManagerState() {
 			duplicateFiles: consistency.duplicateFiles,
 			invalidSubjectDetails: consistency.invalidSubjectDetails.map(({ id }) => ({ id })),
 		},
+	};
+}
+
+export function managerTaxonomy(
+	taxonomy?: Partial<Record<keyof PhotoTaxonomy, unknown>> | null,
+): PhotoTaxonomy {
+	const values = (field: keyof PhotoTaxonomy) => {
+		const entries = taxonomy?.[field];
+		return Array.isArray(entries)
+			? entries.filter((entry): entry is string => typeof entry === 'string' && !!entry.trim())
+			: [];
+	};
+	return {
+		year: values('year'),
+		place: values('place'),
+		subject: values('subject'),
+		subject_detail: values('subject_detail'),
 	};
 }
 
@@ -305,9 +326,13 @@ async function serveImage(url: URL, response: ServerResponse) {
 
 async function serveManagerAsset(requestPath: string, response: ServerResponse) {
 	const asset = requestPath === '/' ? 'index.html' : requestPath.slice(1);
-	if (!['index.html', 'app.js', 'styles.css'].includes(asset))
+	if (!['index.html', 'app.js', 'styles.css', 'faceted-filtering.js'].includes(asset))
 		return sendJson(response, 404, { error: 'Not found.' });
-	let content = await fs.readFile(path.join(managerDirectory, asset));
+	const assetPath =
+		asset === 'faceted-filtering.js'
+			? path.join(libraryPaths.repositoryRoot, 'src', 'data', 'faceted-filtering.js')
+			: path.join(managerDirectory, asset);
+	let content = await fs.readFile(assetPath);
 	if (asset === 'index.html')
 		content = Buffer.from(content.toString('utf8').replace('__MANAGER_TOKEN__', sessionToken));
 	const type = asset.endsWith('.html')

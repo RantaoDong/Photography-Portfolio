@@ -1,13 +1,24 @@
 /* global document, window, fetch, Option, structuredClone */
 
+import {
+	availableFacetValues,
+	hasExcludedFacetValue,
+	matchesTaxonomyFilters,
+} from '/faceted-filtering.js';
+
 const token = document.querySelector('meta[name="photo-manager-token"]').content;
 
 let libraryState = null;
 let selectedIds = new Set();
 let searchTerm = '';
-let browseFilter = 'all';
+let collectionFilter = 'library';
+let taxonomyFilters = {
+	year: { operator: 'any' },
+	place: { operator: 'any' },
+	subject: { operator: 'any' },
+};
 let eventFilter = 'any';
-let visibilityFilter = 'public';
+let visibilityFilter = 'all';
 let importDraft = null;
 let featuredOrderDraft = [];
 let draggedFeaturedId = null;
@@ -32,7 +43,10 @@ const elements = {
 	featuredOrderDialog: document.querySelector('#featured-order-dialog'),
 	featuredOrderList: document.querySelector('#featured-order-list'),
 	saveFeaturedOrder: document.querySelector('#save-featured-order-button'),
-	browseFilter: document.querySelector('#browse-filter'),
+	collectionFilter: document.querySelector('#collection-filter'),
+	yearFilter: document.querySelector('#year-filter'),
+	placeFilter: document.querySelector('#place-filter'),
+	subjectFilter: document.querySelector('#subject-filter'),
 	eventFilterField: document.querySelector('#event-filter-field'),
 	eventFilter: document.querySelector('#event-filter'),
 	visibilityFilter: document.querySelector('#visibility-filter'),
@@ -54,18 +68,35 @@ document.querySelector('#search-input').addEventListener('input', (event) => {
 	searchTerm = event.target.value.trim().toLowerCase();
 	renderLibrary();
 });
-elements.browseFilter.addEventListener('change', (event) => {
-	browseFilter = event.target.value;
-	if (!isEventsBrowseFilter()) eventFilter = 'any';
+elements.collectionFilter.addEventListener('change', (event) => {
+	collectionFilter = event.target.value;
 	render();
 });
+for (const dimension of ['year', 'place', 'subject']) {
+	elements[`${dimension}Filter`].addEventListener('change', (event) => {
+		taxonomyFilters = { ...taxonomyFilters, [dimension]: decodeTaxonomyFilter(event.target.value) };
+		if (dimension === 'subject' && !isEventsSubjectFilter()) eventFilter = 'any';
+		render();
+	});
+}
 elements.eventFilter.addEventListener('change', (event) => {
 	eventFilter = event.target.value;
-	renderLibrary();
+	render();
 });
 elements.visibilityFilter.addEventListener('change', (event) => {
 	visibilityFilter = event.target.value;
-	renderLibrary();
+	render();
+});
+document.querySelector('#clear-filters-button').addEventListener('click', () => {
+	collectionFilter = 'library';
+	taxonomyFilters = {
+		year: { operator: 'any' },
+		place: { operator: 'any' },
+		subject: { operator: 'any' },
+	};
+	eventFilter = 'any';
+	visibilityFilter = 'all';
+	render();
 });
 elements.deleteConfirmation.addEventListener('change', () => {
 	elements.confirmDelete.disabled = !elements.deleteConfirmation.checked;
@@ -105,9 +136,9 @@ function render() {
 function filteredPhotos() {
 	if (!libraryState) return [];
 	return libraryState.photos.filter((photo) => {
-		if (visibilityFilter === 'public' && photo.published === false) return false;
-		if (visibilityFilter === 'hidden' && photo.published !== false) return false;
-		if (!matchesBrowseFilter(photo)) return false;
+		if (!matchesVisibilityFilter(photo)) return false;
+		if (!matchesCollectionFilter(photo)) return false;
+		if (!matchesTaxonomyFilters(photo, taxonomyFilters)) return false;
 		if (!matchesEventFilter(photo)) return false;
 		if (!searchTerm) return true;
 		return [
@@ -125,12 +156,14 @@ function filteredPhotos() {
 	});
 }
 
-function isEventsBrowseFilter() {
-	return browseFilter === `subject:${encodeURIComponent('Events')}`;
+function isEventsSubjectFilter() {
+	return (
+		taxonomyFilters.subject.operator === 'equals' && taxonomyFilters.subject.value === 'Events'
+	);
 }
 
 function matchesEventFilter(photo) {
-	if (!isEventsBrowseFilter() || eventFilter === 'any') return true;
+	if (!isEventsSubjectFilter() || eventFilter === 'any') return true;
 	const details = Array.isArray(photo.taxonomy?.subject_detail)
 		? photo.taxonomy.subject_detail
 		: [];
@@ -144,77 +177,138 @@ function matchesEventFilter(photo) {
 	return true;
 }
 
-function matchesBrowseFilter(photo) {
-	if (browseFilter === 'all') return photo.browse?.all !== false;
-	if (browseFilter === 'library') return true;
-	if (browseFilter === 'featured:true') return photo.featured === true;
-	if (browseFilter === 'featured:false') return photo.featured !== true;
-	const separator = browseFilter.indexOf(':');
-	if (separator === -1) return true;
-	const dimension = browseFilter.slice(0, separator);
-	const value = decodeURIComponent(browseFilter.slice(separator + 1));
-	if (dimension === 'missing') {
-		return !photo.taxonomy?.[value]?.length;
-	}
-	return photo.browse?.[dimension] === true && photo.taxonomy?.[dimension]?.includes(value);
+function matchesVisibilityFilter(photo) {
+	if (visibilityFilter === 'public') return photo.published !== false;
+	if (visibilityFilter === 'hidden') return photo.published === false;
+	return true;
+}
+
+function matchesCollectionFilter(photo) {
+	if (collectionFilter === 'all') return photo.browse?.all !== false;
+	if (collectionFilter === 'featured:true') return photo.featured === true;
+	if (collectionFilter === 'featured:false') return photo.featured !== true;
+	return true;
+}
+
+function facetBasePhotos() {
+	return libraryState.photos.filter(
+		(photo) => matchesVisibilityFilter(photo) && matchesCollectionFilter(photo),
+	);
 }
 
 function renderFilterOptions() {
 	if (!libraryState) return;
-	const previous = browseFilter;
-	elements.browseFilter.innerHTML = [
-		'<option value="all">Gallery — All</option>',
-		'<option value="library">Library — all records</option>',
-		filterGroup('Year', 'year', libraryState.options.years),
-		filterGroup('Place', 'place', libraryState.options.places),
-		filterGroup('Subject', 'subject', libraryState.options.subjects),
-		`<optgroup label="Featured status">
-			<option value="featured:true">Featured</option>
-			<option value="featured:false">Not featured</option>
-		</optgroup>`,
-		`<optgroup label="Missing metadata">
-			<option value="missing:year">No year</option>
-			<option value="missing:place">No place</option>
-			<option value="missing:subject">No subject</option>
-		</optgroup>`,
-	].join('');
-	const available = [...elements.browseFilter.options].some((option) => option.value === previous);
-	browseFilter = available ? previous : 'all';
-	elements.browseFilter.value = browseFilter;
+	elements.collectionFilter.value = collectionFilter;
 	elements.visibilityFilter.value = visibilityFilter;
-	renderEventFilterOptions();
+	const photos = facetBasePhotos();
+	for (const dimension of ['year', 'place', 'subject']) {
+		const additionalMatcher = (photo) =>
+			dimension === 'subject' ? true : matchesEventFilter(photo);
+		const availableValues = availableFacetValues(photos, taxonomyFilters, dimension, {
+			additionalMatcher,
+		}).sort((a, b) =>
+			dimension === 'year' ? b.localeCompare(a, undefined, { numeric: true }) : a.localeCompare(b),
+		);
+		const sourceValues = libraryState.options[`${dimension}s`] ?? [];
+		const excludedValues = sourceValues.filter((value) =>
+			hasExcludedFacetValue(photos, taxonomyFilters, dimension, value, {
+				additionalMatcher,
+			}),
+		);
+		renderTaxonomyFilter(
+			elements[`${dimension}Filter`],
+			dimension,
+			availableValues,
+			excludedValues,
+		);
+	}
+	renderEventFilterOptions(photos);
 }
 
-function renderEventFilterOptions() {
-	const visible = isEventsBrowseFilter();
+function renderTaxonomyFilter(select, dimension, values, excludedValues) {
+	const labels = { year: 'Year', place: 'Place', subject: 'Subject' };
+	const label = labels[dimension];
+	const current = encodeTaxonomyFilter(taxonomyFilters[dimension]);
+	const currentValue = taxonomyFilters[dimension].value;
+	if (
+		currentValue &&
+		!values.includes(currentValue) &&
+		taxonomyFilters[dimension].operator === 'equals'
+	) {
+		values = [...values, currentValue];
+	}
+	if (
+		currentValue &&
+		!excludedValues.includes(currentValue) &&
+		taxonomyFilters[dimension].operator === 'not-equals'
+	) {
+		excludedValues = [...excludedValues, currentValue];
+	}
+	select.innerHTML = [
+		`<option value="any">Any ${label}</option>`,
+		`<option value="missing">Missing ${label}</option>`,
+		...values.map(
+			(value) =>
+				`<option value="equals:${encodeURIComponent(value)}">${escapeHtml(value)}</option>`,
+		),
+		excludedValues.length
+			? `<optgroup label="Does not contain">${excludedValues
+					.map(
+						(value) =>
+							`<option value="not-equals:${encodeURIComponent(value)}">Not ${escapeHtml(value)}</option>`,
+					)
+					.join('')}</optgroup>`
+			: '',
+	].join('');
+	select.value = current;
+}
+
+function renderEventFilterOptions(photos) {
+	const visible = isEventsSubjectFilter();
 	elements.eventFilterField.hidden = !visible;
 	if (!visible) return;
-	const previous = eventFilter;
+	const eventPhotos = photos.filter(
+		(photo) =>
+			matchesTaxonomyFilters(photo, taxonomyFilters) && photo.taxonomy?.subject?.includes('Events'),
+	);
+	const details = [
+		...new Set(eventPhotos.flatMap((photo) => photo.taxonomy?.subject_detail ?? [])),
+	].sort((a, b) => a.localeCompare(b));
+	const currentValue = decodeEventFilterValue(eventFilter);
+	if (currentValue && !details.includes(currentValue)) details.push(currentValue);
 	elements.eventFilter.innerHTML = [
-		'<option value="any">Event — Any</option>',
-		'<option value="untagged">Event — Untagged</option>',
-		...libraryState.options.eventDetails.map(
-			(value) =>
-				`<option value="tag:${encodeURIComponent(value)}">Event — ${escapeHtml(value)}</option>`,
+		'<option value="any">Any Event</option>',
+		'<option value="untagged">Untagged Event</option>',
+		...details.map(
+			(value) => `<option value="tag:${encodeURIComponent(value)}">${escapeHtml(value)}</option>`,
 		),
-		...libraryState.options.eventDetails.map(
+		...details.map(
 			(value) =>
 				`<option value="without:${encodeURIComponent(value)}">Without — ${escapeHtml(value)}</option>`,
 		),
 	].join('');
-	const available = [...elements.eventFilter.options].some((option) => option.value === previous);
-	eventFilter = available ? previous : 'any';
 	elements.eventFilter.value = eventFilter;
 }
 
-function filterGroup(label, dimension, values) {
-	if (!values.length) return '';
-	return `<optgroup label="${escapeHtml(label)}">${values
-		.map(
-			(value) =>
-				`<option value="${dimension}:${encodeURIComponent(value)}">${escapeHtml(label)} — ${escapeHtml(value)}</option>`,
-		)
-		.join('')}</optgroup>`;
+function encodeTaxonomyFilter(filter) {
+	if (!filter || filter.operator === 'any') return 'any';
+	if (filter.operator === 'missing') return 'missing';
+	return `${filter.operator}:${encodeURIComponent(filter.value)}`;
+}
+
+function decodeTaxonomyFilter(value) {
+	if (value === 'missing') return { operator: 'missing' };
+	const separator = value.indexOf(':');
+	if (separator === -1) return { operator: 'any' };
+	return {
+		operator: value.slice(0, separator),
+		value: decodeURIComponent(value.slice(separator + 1)),
+	};
+}
+
+function decodeEventFilterValue(value) {
+	const separator = value.indexOf(':');
+	return separator === -1 ? '' : decodeURIComponent(value.slice(separator + 1));
 }
 
 function renderLibrary() {

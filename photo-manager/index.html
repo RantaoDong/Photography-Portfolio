@@ -26,23 +26,49 @@
 				<span class="sr-only">Search photographs</span>
 				<input id="search-input" type="search" placeholder="Search ID, place, subject, or event…" />
 			</label>
-			<label class="filter-field">
-				<span class="sr-only">Browse gallery view</span>
-				<select id="browse-filter" aria-label="Browse gallery view">
-					<option value="all">All photographs</option>
-				</select>
-			</label>
-			<label id="event-filter-field" class="filter-field" hidden>
-				<span class="sr-only">Filter Events by event tag</span>
-				<select id="event-filter" aria-label="Event tag filter">
-					<option value="any">Event — Any</option>
-				</select>
-			</label>
+			<div class="facet-controls" role="group" aria-label="Combined taxonomy filters">
+				<label class="filter-field compact-filter">
+					<span>Collection</span>
+					<select id="collection-filter" aria-label="Collection filter">
+						<option value="library">All registered</option>
+						<option value="all">Gallery — All</option>
+						<option value="featured:true">Featured</option>
+						<option value="featured:false">Not featured</option>
+					</select>
+				</label>
+				<label class="filter-field compact-filter">
+					<span>Year</span>
+					<select id="year-filter" aria-label="Year filter">
+						<option value="any">Any Year</option>
+					</select>
+				</label>
+				<label class="filter-field compact-filter">
+					<span>Place</span>
+					<select id="place-filter" aria-label="Place filter">
+						<option value="any">Any Place</option>
+					</select>
+				</label>
+				<label class="filter-field compact-filter">
+					<span>Subject</span>
+					<select id="subject-filter" aria-label="Subject filter">
+						<option value="any">Any Subject</option>
+					</select>
+				</label>
+				<label id="event-filter-field" class="filter-field compact-filter" hidden>
+					<span>Event</span>
+					<select id="event-filter" aria-label="Event tag filter">
+						<option value="any">Any Event</option>
+					</select>
+				</label>
+				<button id="clear-filters-button" class="button quiet filter-clear" type="button">
+					Clear filters
+				</button>
+			</div>
 			<label class="filter-field visibility-filter">
 				<span class="sr-only">Public visibility</span>
 				<select id="visibility-filter" aria-label="Public visibility">
 					<option value="public">Public only</option>
-					<option value="all">All, including hidden</option>
+					<option value="all" selected>All, including hidden</option>
 					<option value="hidden">Hidden only</option>
 				</select>
 			</label>

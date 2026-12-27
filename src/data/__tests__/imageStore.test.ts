@@ -6,6 +6,8 @@ import type { GalleryPhoto } from '../galleryData.ts';
 import {
 	getBrowseDimensions,
 	getImages,
+	getPublicGalleryPaths,
+	getPublicGalleryView,
 	getSubjectDetailCategories,
 	ImageStoreError,
 	sortPhotosByYearDescending,
@@ -147,6 +149,38 @@ describe('Image Store', () => {
 			{ id: 'landscape', name: 'Landscape' },
 			{ id: 'performance', name: 'Performance' },
 		]);
+	});
+
+	it('combines public facets and derives symmetric dependent options', async () => {
+		const view = await getPublicGalleryView(
+			{ year: '2024', place: 'berlin', subject: 'events' },
+			GALLERY.VALID,
+		);
+		expect(view.images).toHaveLength(1);
+		expect(view.images[0].src).toEqual(landscape);
+		expect(view.browseDimensions.find((item) => item.id === 'year')?.categories).toEqual([
+			{ id: '2024', name: '2024' },
+		]);
+		expect(view.browseDimensions.find((item) => item.id === 'place')?.categories).toEqual([
+			{ id: 'berlin', name: 'Berlin' },
+		]);
+		expect(view.subjectDetailCategories).toEqual([
+			{ id: 'stockholm-pride-2026', name: 'Stockholm Pride 2026' },
+		]);
+	});
+
+	it('requires browse visibility in every active public dimension', async () => {
+		const subjectOnly = await getPublicGalleryView({ subject: 'events' }, GALLERY.VALID);
+		const combined = await getPublicGalleryView({ year: '2025', subject: 'events' }, GALLERY.VALID);
+		expect(subjectOnly.images.some((image) => image.src === popoView)).toBe(true);
+		expect(combined.images.some((image) => image.src === popoView)).toBe(false);
+	});
+
+	it('generates static routes for valid combined and nested filters', async () => {
+		const paths = await getPublicGalleryPaths(GALLERY.VALID);
+		expect(paths).toContain('year/2024/place/berlin/subject/events');
+		expect(paths).toContain('year/2024/place/berlin/subject/events/event/stockholm-pride-2026');
+		expect(paths).not.toContain('year/2025/place/stockholm/subject/events');
 	});
 
 	describe('sorting', () => {

@@ -11,14 +11,24 @@ document.addEventListener('click', (event) => {
 	if (link.origin !== window.location.origin) return;
 
 	event.preventDefault();
-	void loadGallery(link.href, true);
+	void loadGallery(link.href, true, link.dataset.galleryFilterControl);
+});
+
+document.addEventListener('change', (event) => {
+	if (!(event.target instanceof HTMLSelectElement)) return;
+	if (!event.target.matches('[data-gallery-filter-select]')) return;
+	void loadGallery(
+		new URL(event.target.value, window.location.href).href,
+		true,
+		event.target.dataset.galleryFilterControl,
+	);
 });
 
 window.addEventListener('popstate', () => {
 	void loadGallery(window.location.href, false);
 });
 
-async function loadGallery(url: string, addHistoryEntry: boolean) {
+async function loadGallery(url: string, addHistoryEntry: boolean, focusedControl?: string) {
 	const currentBrowser = document.querySelector<HTMLElement>(galleryBrowserSelector);
 	if (!currentBrowser) return;
 
@@ -38,11 +48,11 @@ async function loadGallery(url: string, addHistoryEntry: boolean) {
 		const nextBrowser = nextDocument.querySelector<HTMLElement>(galleryBrowserSelector);
 		if (!nextBrowser) throw new Error('Gallery response did not contain the filter region.');
 
-		const focusedFilterHref =
-			document.activeElement instanceof HTMLAnchorElement &&
-			document.activeElement.matches('[data-gallery-filter]')
-				? document.activeElement.href
-				: null;
+		const previousFocusedControl =
+			focusedControl ??
+			(document.activeElement instanceof HTMLElement
+				? document.activeElement.dataset.galleryFilterControl
+				: undefined);
 		currentBrowser.style.minHeight = `${currentBrowser.offsetHeight}px`;
 		currentBrowser.replaceChildren(
 			...Array.from(nextBrowser.childNodes, (node) => document.importNode(node, true)),
@@ -51,11 +61,11 @@ async function loadGallery(url: string, addHistoryEntry: boolean) {
 		setupGallery();
 		document.title = nextDocument.title;
 		if (addHistoryEntry) history.pushState({}, '', url);
-		if (focusedFilterHref) {
-			const matchingFilter = Array.from(
-				currentBrowser.querySelectorAll<HTMLAnchorElement>('a[data-gallery-filter]'),
-			).find((link) => link.href === focusedFilterHref);
-			matchingFilter?.focus({ preventScroll: true });
+		if (previousFocusedControl) {
+			const matchingControl = Array.from(
+				currentBrowser.querySelectorAll<HTMLElement>('[data-gallery-filter-control]'),
+			).find((control) => control.dataset.galleryFilterControl === previousFocusedControl);
+			matchingControl?.focus({ preventScroll: true });
 		}
 		requestAnimationFrame(() => {
 			currentBrowser.style.minHeight = '';

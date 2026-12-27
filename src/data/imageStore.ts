@@ -10,6 +10,11 @@ import {
 	type ImageModule,
 	loadGallery,
 } from './galleryData.ts';
+import {
+	availableFacetValues,
+	matchesTaxonomyFilters,
+	type TaxonomyFilters,
+} from './faceted-filtering.js';
 
 export class ImageStoreError extends Error {
 	constructor(message: string) {
@@ -33,7 +38,23 @@ export interface GetImagesOptions {
 	dimension?: BrowseDimensionId;
 	category?: string;
 	subjectDetail?: string;
+	filters?: Partial<Record<BrowseDimensionId, string>>;
 	featuredOnly?: boolean;
+}
+
+export type PublicGalleryRouteFilters = Partial<Record<BrowseDimensionId, string>> & {
+	subjectDetail?: string;
+};
+
+export type PublicGalleryFilters = Partial<Record<BrowseDimensionId, string>> & {
+	subjectDetail?: string;
+};
+
+export interface PublicGalleryView {
+	filters: PublicGalleryFilters;
+	browseDimensions: BrowseDimensionWithCategories[];
+	subjectDetailCategories: BrowseCategory[];
+	images: Image[];
 }
 
 export const getImages = async (options: GetImagesOptions = {}): Promise<Image[]> => {
@@ -50,25 +71,103 @@ export const getImages = async (options: GetImagesOptions = {}): Promise<Image[]
 	}
 };
 
+export const getPublicGalleryView = async (
+	routeFilters: PublicGalleryRouteFilters = {},
+	galleryPath: string = defaultGalleryPath,
+): Promise<PublicGalleryView> => {
+	const gallery = await loadGalleryData(galleryPath);
+	const publicPhotos = gallery.photos.filter((photo) => photo.published !== false);
+	const globalDimensions = deriveBrowseDimensions(gallery, publicPhotos);
+	const filters = resolvePublicFilters(routeFilters, globalDimensions, publicPhotos);
+	const taxonomyFilters = toTaxonomyFilters(filters);
+	const activeSubjectDetail = filters.subjectDetail;
+
+	const browseDimensions = globalDimensions.map((dimension) => {
+		const names = availableFacetValues(publicPhotos, taxonomyFilters, dimension.id, {
+			requireBrowseVisibility: true,
+			requireTargetBrowseVisibility: true,
+			additionalMatcher: (photo) =>
+				dimension.id === 'subject' || !activeSubjectDetail
+					? true
+					: (photo.taxonomy.subject_detail ?? []).includes(activeSubjectDetail),
+		});
+		return {
+			...dimension,
+			categories: names
+				.map((name) => ({ id: toCategorySlug(name), name }))
+				.sort((a, b) => sortCategories(dimension.id, a.name, b.name)),
+		};
+	});
+
+	const subjectDetailCategories =
+		filters.subject === 'Events'
+			? deriveSubjectDetailCategories(
+					publicPhotos.filter(
+						(photo) =>
+							matchesTaxonomyFilters(photo, taxonomyFilters, {
+								requireBrowseVisibility: true,
+							}) && photo.browse.subject,
+					),
+				)
+			: [];
+
+	let matchingPhotos = publicPhotos;
+	const hasActiveFilters = browseDimensionIds.some((dimension) => filters[dimension]);
+	if (hasActiveFilters) {
+		matchingPhotos = matchingPhotos.filter((photo) =>
+			matchesTaxonomyFilters(photo, taxonomyFilters, { requireBrowseVisibility: true }),
+		);
+		if (activeSubjectDetail) {
+			matchingPhotos = matchingPhotos.filter((photo) =>
+				(photo.taxonomy.subject_detail ?? []).includes(activeSubjectDetail),
+			);
+		}
+	} else {
+		matchingPhotos = matchingPhotos.filter((photo) => photo.browse.all !== false);
+	}
+
+	return {
+		filters,
+		browseDimensions,
+		subjectDetailCategories,
+		images: processImages(sortPhotosByYearDescending(matchingPhotos), galleryPath),
+	};
+};
+
+export const getPublicGalleryPaths = async (
+	galleryPath: string = defaultGalleryPath,
+): Promise<string[]> => {
+	const gallery = await loadGalleryData(galleryPath);
+	const paths = new Set<string>(['', ...browseDimensionIds]);
+	for (const photo of gallery.photos) {
+		if (photo.published === false) continue;
+		const choices = browseDimensionIds.map((dimension) => ({
+			dimension,
+			values: photo.browse[dimension] ? photo.taxonomy[dimension] : [],
+		}));
+		const combinations: Array<Partial<Record<BrowseDimensionId, string>>> = [];
+		collectFilterCombinations(choices, 0, {}, combinations);
+		for (const filters of combinations) {
+			if (!browseDimensionIds.some((dimension) => filters[dimension])) continue;
+			paths.add(publicGalleryPath(filters));
+			if (filters.subject === 'Events') {
+				for (const detail of photo.taxonomy.subject_detail ?? []) {
+					paths.add(publicGalleryPath({ ...filters, subjectDetail: detail }));
+				}
+			}
+		}
+	}
+	return [...paths];
+};
+
 export const getBrowseDimensions = async (
 	galleryPath: string = defaultGalleryPath,
 ): Promise<BrowseDimensionWithCategories[]> => {
 	const gallery = await loadGalleryData(galleryPath);
-
-	return gallery.browseDimensions.map((dimension) => {
-		const names = new Set<string>();
-		for (const photo of gallery.photos) {
-			if (photo.published === false) continue;
-			if (!photo.browse[dimension.id]) continue;
-			for (const value of photo.taxonomy[dimension.id]) names.add(value);
-		}
-
-		const categories = [...names]
-			.map((name) => ({ id: toCategorySlug(name), name }))
-			.sort((a, b) => sortCategories(dimension.id, a.name, b.name));
-
-		return { ...dimension, categories };
-	});
+	return deriveBrowseDimensions(
+		gallery,
+		gallery.photos.filter((photo) => photo.published !== false),
+	);
 };
 
 export const getSubjectDetailCategories = async (
@@ -82,9 +181,7 @@ export const getSubjectDetailCategories = async (
 		if (!photo.taxonomy.subject.includes(parentSubject)) continue;
 		for (const value of photo.taxonomy.subject_detail ?? []) names.add(value);
 	}
-	return [...names]
-		.map((name) => ({ id: toCategorySlug(name), name }))
-		.sort((a, b) => a.name.localeCompare(b.name));
+	return toSubjectDetailCategories(names);
 };
 
 export const isBrowseDimensionId = (value: string): value is BrowseDimensionId =>
@@ -112,18 +209,25 @@ const loadGalleryData = async (galleryPath: string): Promise<GalleryData> => {
 };
 
 function filterPhotos(photos: GalleryPhoto[], options: GetImagesOptions) {
-	const { dimension, category, subjectDetail, featuredOnly } = options;
+	const { dimension, category, subjectDetail, filters, featuredOnly } = options;
 	let result = photos;
 	result = result.filter((photo) => photo.published !== false);
 
 	if (featuredOnly) result = result.filter((photo) => photo.featured);
-	else if (!dimension) result = result.filter((photo) => photo.browse.all !== false);
+	else if (filters && browseDimensionIds.some((item) => filters[item])) {
+		const taxonomyFilters = toTaxonomyFilters(filters);
+		result = result.filter((photo) =>
+			matchesTaxonomyFilters(photo, taxonomyFilters, { requireBrowseVisibility: true }),
+		);
+	} else if (!dimension) result = result.filter((photo) => photo.browse.all !== false);
 
 	if (category && !dimension) {
 		throw new ImageStoreError('A dimension is required for category filtering');
 	}
 	if (subjectDetail && (dimension !== 'subject' || !category)) {
-		throw new ImageStoreError('A subject category is required for subject detail filtering');
+		if (!filters?.subject) {
+			throw new ImageStoreError('A subject category is required for subject detail filtering');
+		}
 	}
 
 	if (dimension) {
@@ -140,6 +244,13 @@ function filterPhotos(photos: GalleryPhoto[], options: GetImagesOptions) {
 				),
 			);
 		}
+	}
+	if (filters && subjectDetail) {
+		result = result.filter((photo) =>
+			(photo.taxonomy.subject_detail ?? []).some(
+				(value) => value === subjectDetail || toCategorySlug(value) === subjectDetail,
+			),
+		);
 	}
 
 	return result;
@@ -182,6 +293,105 @@ function validYear(photo: GalleryPhoto) {
 
 function validFeaturedOrder(value: number | undefined) {
 	return Number.isInteger(value) && Number(value) > 0 ? Number(value) : null;
+}
+
+function deriveBrowseDimensions(
+	gallery: GalleryData,
+	photos: GalleryPhoto[],
+): BrowseDimensionWithCategories[] {
+	return gallery.browseDimensions.map((dimension) => {
+		const names = new Set<string>();
+		for (const photo of photos) {
+			if (!photo.browse[dimension.id]) continue;
+			for (const value of photo.taxonomy[dimension.id]) names.add(value);
+		}
+		return {
+			...dimension,
+			categories: [...names]
+				.map((name) => ({ id: toCategorySlug(name), name }))
+				.sort((a, b) => sortCategories(dimension.id, a.name, b.name)),
+		};
+	});
+}
+
+function resolvePublicFilters(
+	routeFilters: PublicGalleryRouteFilters,
+	dimensions: BrowseDimensionWithCategories[],
+	publicPhotos: GalleryPhoto[],
+): PublicGalleryFilters {
+	const filters: PublicGalleryFilters = {};
+	for (const dimension of dimensions) {
+		const requested = routeFilters[dimension.id];
+		if (!requested) continue;
+		const category = dimension.categories.find(
+			(item) => item.id === requested || item.name === requested,
+		);
+		if (category) filters[dimension.id] = category.name;
+	}
+	if (filters.subject === 'Events' && routeFilters.subjectDetail) {
+		const detail = deriveSubjectDetailCategories(
+			publicPhotos.filter(
+				(photo) => photo.browse.subject && photo.taxonomy.subject.includes('Events'),
+			),
+		).find(
+			(item) => item.id === routeFilters.subjectDetail || item.name === routeFilters.subjectDetail,
+		);
+		if (detail) filters.subjectDetail = detail.name;
+	}
+	return filters;
+}
+
+function toTaxonomyFilters(filters: Partial<Record<BrowseDimensionId, string>>): TaxonomyFilters {
+	return Object.fromEntries(
+		browseDimensionIds
+			.filter((dimension) => Boolean(filters[dimension]))
+			.map((dimension) => [dimension, { operator: 'equals', value: filters[dimension] }]),
+	) as TaxonomyFilters;
+}
+
+function deriveSubjectDetailCategories(photos: GalleryPhoto[]): BrowseCategory[] {
+	const names = new Set<string>();
+	for (const photo of photos) {
+		for (const value of photo.taxonomy.subject_detail ?? []) names.add(value);
+	}
+	return toSubjectDetailCategories(names);
+}
+
+function toSubjectDetailCategories(names: Iterable<string>): BrowseCategory[] {
+	return [...names]
+		.map((name) => ({ id: toCategorySlug(name), name }))
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function collectFilterCombinations(
+	choices: Array<{ dimension: BrowseDimensionId; values: string[] }>,
+	index: number,
+	current: Partial<Record<BrowseDimensionId, string>>,
+	result: Array<Partial<Record<BrowseDimensionId, string>>>,
+) {
+	if (index >= choices.length) {
+		result.push({ ...current });
+		return;
+	}
+	const choice = choices[index];
+	collectFilterCombinations(choices, index + 1, current, result);
+	for (const value of choice.values) {
+		current[choice.dimension] = value;
+		collectFilterCombinations(choices, index + 1, current, result);
+	}
+	delete current[choice.dimension];
+}
+
+function publicGalleryPath(filters: PublicGalleryFilters) {
+	const segments: string[] = [];
+	for (const dimension of browseDimensionIds) {
+		const value = filters[dimension];
+		if (value) segments.push(dimension, toCategorySlug(value));
+	}
+	if (filters.subject === 'Events' && filters.subjectDetail) {
+		segments.push('event', toCategorySlug(filters.subjectDetail));
+	}
+	return segments.join('/');
 }
 
 function validateGalleryData(gallery: GalleryData) {

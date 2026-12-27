@@ -1,63 +1,63 @@
 ---
 import MainLayout from '../../layouts/MainLayout.astro';
 import PhotoGrid from '../../components/PhotoGrid.astro';
+import { browseDimensionIds, type BrowseDimensionId } from '../../data/galleryData';
 import {
-	getBrowseDimensions,
-	getImages,
-	getSubjectDetailCategories,
+	getPublicGalleryPaths,
+	getPublicGalleryView,
 	isBrowseDimensionId,
+	toCategorySlug,
+	type PublicGalleryFilters,
+	type PublicGalleryRouteFilters,
 } from '../../data/imageStore';
 
-const browseDimensions = await getBrowseDimensions();
 const { collection } = Astro.params;
-const [dimensionParam, categoryParam, subjectDetailParam] = collection?.split('/') ?? [];
-const activeDimension =
-	dimensionParam && isBrowseDimensionId(dimensionParam) ? dimensionParam : undefined;
-const activeCategory = activeDimension ? categoryParam : undefined;
-const activeDimensionData = browseDimensions.find((dimension) => dimension.id === activeDimension);
-const activeCategoryData = activeDimensionData?.categories.find(
-	(category) => category.id === activeCategory,
-);
-const nestedSubject =
-	activeDimension === 'subject' && activeCategoryData?.name === 'Events'
-		? activeCategoryData.name
-		: undefined;
-const subjectDetailCategories = nestedSubject
-	? await getSubjectDetailCategories(nestedSubject)
-	: [];
-const activeSubjectDetail = nestedSubject ? subjectDetailParam : undefined;
-const images = activeDimension
-	? await getImages({
-			dimension: activeDimension,
-			category: activeCategory,
-			subjectDetail: activeSubjectDetail,
-		})
-	: await getImages();
-const base = import.meta.env.BASE_URL;
+const segments = (collection ?? '').split('/').filter(Boolean);
+const routeFilters: PublicGalleryRouteFilters = {};
+for (let index = 0; index < segments.length; ) {
+	const segment = segments[index];
+	const value = segments[index + 1];
+	if (isBrowseDimensionId(segment) && value) {
+		routeFilters[segment] = value;
+		index += 2;
+		continue;
+	}
+	if (segment === 'event' && value) {
+		routeFilters.subjectDetail = value;
+		index += 2;
+		continue;
+	}
+	index += 1;
+}
 
-export const getStaticPaths = async () => {
-	const dimensions = await getBrowseDimensions();
-	const events = dimensions
-		.find((dimension) => dimension.id === 'subject')
-		?.categories.find((category) => category.name === 'Events');
-	const eventDetails = events ? await getSubjectDetailCategories(events.name) : [];
-	return [
-		{ params: { collection: undefined } },
-		...dimensions.map((dimension) => ({
-			params: { collection: dimension.id },
-		})),
-		...dimensions.flatMap((dimension) =>
-			dimension.categories.map((category) => ({
-				params: { collection: `${dimension.id}/${category.id}` },
-			})),
-		),
-		...(events
-			? eventDetails.map((detail) => ({
-					params: { collection: `subject/${events.id}/${detail.id}` },
-				}))
-			: []),
-	];
-};
+const { filters, browseDimensions, subjectDetailCategories, images } =
+	await getPublicGalleryView(routeFilters);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const collectionsBase = `${base}/collections`;
+const hasActiveFilters = browseDimensionIds.some((dimension) => filters[dimension]);
+
+function filterUrl(nextFilters: PublicGalleryFilters) {
+	const segments: string[] = [];
+	for (const dimension of browseDimensionIds) {
+		const value = nextFilters[dimension];
+		if (value) segments.push(dimension, toCategorySlug(value));
+	}
+	if (nextFilters.subject === 'Events' && nextFilters.subjectDetail) {
+		segments.push('event', toCategorySlug(nextFilters.subjectDetail));
+	}
+	return `${collectionsBase}/${segments.join('/')}${segments.length ? '/' : ''}`;
+}
+
+function withDimension(dimension: BrowseDimensionId, value?: string) {
+	const next = { ...filters, [dimension]: value };
+	if (dimension === 'subject' && value !== 'Events') delete next.subjectDetail;
+	return filterUrl(next);
+}
+
+export const getStaticPaths = async () =>
+	(await getPublicGalleryPaths()).map((collection) => ({
+		params: { collection: collection || undefined },
+	}));
 ---
 
 <MainLayout>
@@ -65,133 +65,95 @@ export const getStaticPaths = async () => {
 		<div class="max-w-[1400px] mx-auto px-2 sm:px-6 lg:px-8">
 			<div class="mb-16 text-center">
 				<h1 class="text-4xl md:text-5xl font-bold mb-4">Gallery</h1>
-				<p class="text-gray-600 max-w-xl mx-auto">Browse photographs by year, place, or subject.</p>
+				<p class="text-gray-600 max-w-xl mx-auto">
+					Browse photographs by year, place, and subject.
+				</p>
 			</div>
 
 			<div data-gallery-browser>
 				<nav class="mb-10" aria-label="Gallery filters">
-					<p class="text-sm text-gray-500 text-center mb-3">Browse by</p>
-					<div class="flex flex-wrap gap-2 justify-center">
-						<a
-							href={`${base}/collections/`}
-							data-gallery-filter
-							aria-current={!activeDimension ? 'page' : undefined}
-						>
-							<div
-								class={`px-4 py-2 border ${
-									!activeDimension
-										? 'border-black bg-black text-white'
-										: 'border-gray-200 text-gray-700 hover:border-gray-300'
-								} transition-all`}
-							>
-								All
-							</div>
-						</a>
+					<div
+						class="mx-auto flex max-w-3xl flex-wrap items-end justify-center gap-3 border-y border-gray-200 px-3 py-4 sm:gap-4"
+					>
 						{
 							browseDimensions.map((dimension) => (
-								<a
-									href={`${base}/collections/${dimension.id}`}
-									data-gallery-filter
-									aria-current={dimension.id === activeDimension ? 'page' : undefined}
-								>
-									<div
-										class={`px-4 py-2 border ${
-											dimension.id === activeDimension
-												? 'border-black bg-black text-white'
-												: 'border-gray-200 text-gray-700 hover:border-gray-300'
-										} transition-all`}
+								<label class="min-w-[9rem] flex-1 sm:flex-initial">
+									<span class="mb-1 block text-xs text-gray-500">{dimension.label}</span>
+									<select
+										class={`w-full border bg-white px-3 py-2 text-sm text-gray-800 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${
+											filters[dimension.id] ? 'border-black' : 'border-gray-200'
+										}`}
+										data-gallery-filter-select
+										data-gallery-filter-control={dimension.id}
+										aria-label={`Filter by ${dimension.label.toLowerCase()}`}
 									>
-										{dimension.label}
-									</div>
-								</a>
+										<option value={withDimension(dimension.id)} selected={!filters[dimension.id]}>
+											Any {dimension.label}
+										</option>
+										{dimension.categories.map((category) => (
+											<option
+												value={withDimension(dimension.id, category.name)}
+												selected={filters[dimension.id] === category.name}
+											>
+												{category.name}
+											</option>
+										))}
+									</select>
+								</label>
 							))
 						}
+
+						{
+							filters.subject === 'Events' && subjectDetailCategories.length > 0 && (
+								<label class="min-w-[11rem] flex-1 sm:flex-initial">
+									<span class="mb-1 block text-xs text-gray-500">Event</span>
+									<select
+										class={`w-full border bg-white px-3 py-2 text-sm text-gray-800 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${
+											filters.subjectDetail ? 'border-black' : 'border-gray-200'
+										}`}
+										data-gallery-filter-select
+										data-gallery-filter-control="event"
+										aria-label="Filter by Event"
+									>
+										<option
+											value={filterUrl({ ...filters, subjectDetail: undefined })}
+											selected={!filters.subjectDetail}
+										>
+											Any Event
+										</option>
+										{subjectDetailCategories.map((detail) => (
+											<option
+												value={filterUrl({ ...filters, subjectDetail: detail.name })}
+												selected={filters.subjectDetail === detail.name}
+											>
+												{detail.name}
+											</option>
+										))}
+									</select>
+								</label>
+							)
+						}
+
+						{
+							hasActiveFilters && (
+								<a
+									href={`${collectionsBase}/`}
+									data-gallery-filter
+									data-gallery-filter-control="clear"
+									class="mb-2 text-xs text-gray-500 underline-offset-4 transition-colors hover:text-black hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
+								>
+									Clear filters
+								</a>
+							)
+						}
 					</div>
-
-					{
-						activeDimensionData && (
-							<div class="flex flex-wrap gap-2 justify-center mt-4">
-								<a
-									href={`${base}/collections/${activeDimensionData.id}`}
-									data-gallery-filter
-									aria-current={!activeCategory ? 'page' : undefined}
-								>
-									<div
-										class={`px-4 py-2 border ${
-											!activeCategory
-												? 'border-black bg-black text-white'
-												: 'border-gray-200 text-gray-700 hover:border-gray-300'
-										} transition-all`}
-									>
-										All {activeDimensionData.label}s
-									</div>
-								</a>
-								{activeDimensionData.categories.map((category) => (
-									<a
-										href={`${base}/collections/${activeDimensionData.id}/${category.id}`}
-										data-gallery-filter
-										aria-current={category.id === activeCategory ? 'page' : undefined}
-									>
-										<div
-											class={`px-4 py-2 border ${
-												category.id === activeCategory
-													? 'border-black bg-black text-white'
-													: 'border-gray-200 text-gray-700 hover:border-gray-300'
-											} transition-all`}
-										>
-											{category.name}
-										</div>
-									</a>
-								))}
-							</div>
-						)
-					}
-
-					{
-						nestedSubject && subjectDetailCategories.length > 0 && (
-							<div class="flex flex-wrap gap-2 justify-center mt-4" aria-label="Event filters">
-								<a
-									href={`${base}/collections/subject/${activeCategoryData?.id}`}
-									data-gallery-filter
-									aria-current={!activeSubjectDetail ? 'page' : undefined}
-								>
-									<div
-										class={`px-4 py-2 border ${
-											!activeSubjectDetail
-												? 'border-black bg-black text-white'
-												: 'border-gray-200 text-gray-700 hover:border-gray-300'
-										} transition-all`}
-									>
-										All Events
-									</div>
-								</a>
-								{subjectDetailCategories.map((detail) => (
-									<a
-										href={`${base}/collections/subject/${activeCategoryData?.id}/${detail.id}`}
-										data-gallery-filter
-										aria-current={detail.id === activeSubjectDetail ? 'page' : undefined}
-									>
-										<div
-											class={`px-4 py-2 border ${
-												detail.id === activeSubjectDetail
-													? 'border-black bg-black text-white'
-													: 'border-gray-200 text-gray-700 hover:border-gray-300'
-											} transition-all`}
-										>
-											{detail.name}
-										</div>
-									</a>
-								))}
-							</div>
-						)
-					}
 				</nav>
 
 				{
 					images.length > 0 ? (
 						<PhotoGrid images={images} groupByYear progressive batchSize={40} />
 					) : (
-						<p class="text-center text-gray-500 py-16">No photographs in this category yet.</p>
+						<p class="text-center text-gray-500 py-16">No photographs match these filters.</p>
 					)
 				}
 			</div>
