@@ -495,7 +495,7 @@ function renderSingleEditor(photo) {
 				<button class="button primary" type="submit">Save metadata</button>
 			</form>
 		</div>`;
-	wireNewValueButtons(elements.editor);
+	wireMetadataControls(elements.editor);
 	document.querySelector('#single-editor-form').addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const update = {
@@ -591,7 +591,7 @@ function renderBatchEditor(photos) {
 				<button class="button primary" type="submit">Save metadata</button>
 			</form>
 		</div>`;
-	wireNewValueButtons(elements.editor);
+	wireMetadataControls(elements.editor);
 	document.querySelector('#batch-editor-form').addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const update = {
@@ -705,7 +705,20 @@ function booleanChecks(prefix, browse, featured, published) {
 	</div>`;
 }
 
-function wireNewValueButtons(container) {
+function wireMetadataControls(container) {
+	container.querySelectorAll('[id$="-published"]').forEach((master) => {
+		const prefix = master.id.slice(0, -'-published'.length);
+		const browseControls = container.querySelectorAll(`[id^="${prefix}-browse-"]`);
+		const updateBrowseControls = () => {
+			const hidden = master.type === 'checkbox' ? !master.checked : master.value === 'false';
+			browseControls.forEach((control) => {
+				control.disabled = hidden;
+			});
+		};
+		master.addEventListener('change', updateBrowseControls);
+		updateBrowseControls();
+	});
+
 	container.querySelectorAll('[data-new-kind]').forEach((button) => {
 		button.addEventListener('click', () => {
 			const value = requestNewValue(button.dataset.newKind);
@@ -920,7 +933,7 @@ function renderImport() {
 			<button class="button secondary" type="button" data-close-import>Cancel</button>
 			<button id="preview-import-button" class="button primary" type="button">Preview import</button>
 		</div>`;
-	wireNewValueButtons(elements.importContent);
+	wireMetadataControls(elements.importContent);
 	document
 		.querySelector('[data-close-import]')
 		.addEventListener('click', () => elements.importDialog.close());
@@ -974,7 +987,7 @@ function openImportOverride(name) {
 	const current = structuredClone(importDraft.overrides.get(name) || importDraft.defaults);
 	const panel = document.querySelector('#import-override-panel');
 	panel.innerHTML = `<hr class="divider" /><p class="eyebrow">Per-photo override</p><h3>${escapeHtml(name)}</h3>${importMetadataFields('import-override', current)}<div class="inline-actions"><button id="save-import-override" type="button" class="button primary">Save override</button><button id="remove-import-override" type="button" class="button secondary">Use defaults</button></div>`;
-	wireNewValueButtons(panel);
+	wireMetadataControls(panel);
 	document.querySelector('#save-import-override').addEventListener('click', () => {
 		const metadata = readImportMetadata('import-override');
 		validateMetadata(metadata);

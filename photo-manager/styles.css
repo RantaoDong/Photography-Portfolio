@@ -199,6 +199,11 @@ button:focus-visible {
 	outline-offset: 2px;
 }
 
+.check-row:has(input:disabled),
+.field:has(select:disabled) {
+	opacity: 0.55;
+}
+
 .selection-count,
 .muted,
 .field-note {

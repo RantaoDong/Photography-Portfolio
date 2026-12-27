@@ -63,6 +63,10 @@ export interface GalleryData {
 	photos: GalleryPhoto[];
 }
 
+export function isPublicPhoto(photo: Pick<GalleryPhoto, 'published'>): boolean {
+	return photo.published !== false;
+}
+
 export interface Image {
 	id: string;
 	src: ImageMetadata;

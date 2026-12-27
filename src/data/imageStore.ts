@@ -8,8 +8,10 @@ import {
 	type GalleryPhoto,
 	type Image,
 	type ImageModule,
+	isPublicPhoto,
 	loadGallery,
 } from './galleryData.ts';
+import imageModules from './gallery-image-modules.ts';
 import {
 	availableFacetValues,
 	matchesTaxonomyFilters,
@@ -22,14 +24,6 @@ export class ImageStoreError extends Error {
 		this.name = 'ImageStoreError';
 	}
 }
-
-const imageModules = import.meta.glob(
-	[
-		'/src/gallery/photos/**/*.{jpg,jpeg,png,gif,webp,avif}',
-		'/src/data/__tests__/gallery/**/*.{jpg,jpeg,png,gif,webp,avif}',
-	],
-	{ eager: true },
-);
 
 const defaultGalleryPath = 'src/gallery/gallery.yaml';
 
@@ -60,7 +54,7 @@ export interface PublicGalleryView {
 export const getImages = async (options: GetImagesOptions = {}): Promise<Image[]> => {
 	const { galleryPath = defaultGalleryPath } = options;
 	try {
-		let photos = (await loadGalleryData(galleryPath)).photos;
+		let photos = (await loadPublicGalleryData(galleryPath)).photos;
 		photos = filterPhotos(photos, options);
 		photos = sortPhotos(photos, options);
 		return processImages(photos, galleryPath);
@@ -75,8 +69,8 @@ export const getPublicGalleryView = async (
 	routeFilters: PublicGalleryRouteFilters = {},
 	galleryPath: string = defaultGalleryPath,
 ): Promise<PublicGalleryView> => {
-	const gallery = await loadGalleryData(galleryPath);
-	const publicPhotos = gallery.photos.filter((photo) => photo.published !== false);
+	const gallery = await loadPublicGalleryData(galleryPath);
+	const publicPhotos = gallery.photos;
 	const globalDimensions = deriveBrowseDimensions(gallery, publicPhotos);
 	const filters = resolvePublicFilters(routeFilters, globalDimensions, publicPhotos);
 	const taxonomyFilters = toTaxonomyFilters(filters);
@@ -137,10 +131,9 @@ export const getPublicGalleryView = async (
 export const getPublicGalleryPaths = async (
 	galleryPath: string = defaultGalleryPath,
 ): Promise<string[]> => {
-	const gallery = await loadGalleryData(galleryPath);
+	const gallery = await loadPublicGalleryData(galleryPath);
 	const paths = new Set<string>(['', ...browseDimensionIds]);
 	for (const photo of gallery.photos) {
-		if (photo.published === false) continue;
 		const choices = browseDimensionIds.map((dimension) => ({
 			dimension,
 			values: photo.browse[dimension] ? photo.taxonomy[dimension] : [],
@@ -163,21 +156,18 @@ export const getPublicGalleryPaths = async (
 export const getBrowseDimensions = async (
 	galleryPath: string = defaultGalleryPath,
 ): Promise<BrowseDimensionWithCategories[]> => {
-	const gallery = await loadGalleryData(galleryPath);
-	return deriveBrowseDimensions(
-		gallery,
-		gallery.photos.filter((photo) => photo.published !== false),
-	);
+	const gallery = await loadPublicGalleryData(galleryPath);
+	return deriveBrowseDimensions(gallery, gallery.photos);
 };
 
 export const getSubjectDetailCategories = async (
 	parentSubject: string,
 	galleryPath: string = defaultGalleryPath,
 ): Promise<BrowseCategory[]> => {
-	const gallery = await loadGalleryData(galleryPath);
+	const gallery = await loadPublicGalleryData(galleryPath);
 	const names = new Set<string>();
 	for (const photo of gallery.photos) {
-		if (photo.published === false || !photo.browse.subject) continue;
+		if (!photo.browse.subject) continue;
 		if (!photo.taxonomy.subject.includes(parentSubject)) continue;
 		for (const value of photo.taxonomy.subject_detail ?? []) names.add(value);
 	}
@@ -196,11 +186,11 @@ export const toCategorySlug = (value: string): string =>
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '');
 
-const loadGalleryData = async (galleryPath: string): Promise<GalleryData> => {
+const loadPublicGalleryData = async (galleryPath: string): Promise<GalleryData> => {
 	try {
 		const gallery = await loadGallery(galleryPath);
 		validateGalleryData(gallery);
-		return gallery;
+		return { ...gallery, photos: gallery.photos.filter(isPublicPhoto) };
 	} catch (error) {
 		throw new ImageStoreError(
 			`Failed to load gallery data from ${galleryPath}: ${getErrorMsgFrom(error)}`,
@@ -211,7 +201,6 @@ const loadGalleryData = async (galleryPath: string): Promise<GalleryData> => {
 function filterPhotos(photos: GalleryPhoto[], options: GetImagesOptions) {
 	const { dimension, category, subjectDetail, filters, featuredOnly } = options;
 	let result = photos;
-	result = result.filter((photo) => photo.published !== false);
 
 	if (featuredOnly) result = result.filter((photo) => photo.featured);
 	else if (filters && browseDimensionIds.some((item) => filters[item])) {

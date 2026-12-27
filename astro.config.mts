@@ -1,11 +1,38 @@
 import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { isPublicPhoto, loadGallery } from './src/data/galleryData.ts';
+
+const imageModule = fileURLToPath(
+	new URL('./src/data/gallery-image-modules.ts', import.meta.url),
+).replaceAll('\\', '/');
 
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://rantaodong.github.io',
 	base: 'Photography-Portfolio',
 	vite: {
-		plugins: [tailwindcss()],
+		plugins: [
+			tailwindcss(),
+			{
+				name: 'public-gallery-images',
+				apply: 'build',
+				enforce: 'pre',
+				async load(id) {
+					if (id !== imageModule) return;
+					const { photos } = await loadGallery('src/gallery/gallery.yaml');
+					const paths = photos
+						.filter(isPublicPhoto)
+						.map((photo) => {
+							return '/src/gallery/' + photo.file.replaceAll('\\', '/');
+						})
+						.filter((path) => existsSync(new URL('.' + path, import.meta.url)));
+					const imports = paths.map((path, i) => `import image${i} from ${JSON.stringify(path)};`);
+					const modules = paths.map((path, i) => `${JSON.stringify(path)}: { default: image${i} }`);
+					return `${imports.join('\n')}\nexport default {${modules.join(',')}};`;
+				},
+			},
+		],
 	},
 });

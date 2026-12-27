@@ -133,6 +133,27 @@ describe('Image Store', () => {
 		});
 	});
 
+	it('excludes globally hidden photos from every public query and nested route', async () => {
+		const galleryPath = GALLERY.VALID;
+		for (const options of [
+			{},
+			{ dimension: 'year' as const, category: '2023' },
+			{ dimension: 'place' as const, category: 'hidden-place' },
+			{ dimension: 'subject' as const, category: 'events', subjectDetail: 'hidden-event' },
+			{ featuredOnly: true },
+		]) {
+			expect((await getImages({ galleryPath, ...options })).map(({ id }) => id)).not.toContain(
+				'hidden-photo',
+			);
+		}
+		const events = await getPublicGalleryView({ subject: 'events' }, galleryPath);
+		expect(events.images.map(({ id }) => id)).not.toContain('hidden-photo');
+		expect(events.subjectDetailCategories.map(({ id }) => id)).not.toContain('hidden-event');
+		expect(
+			(await getPublicGalleryPaths(galleryPath)).some((route) => route.includes('hidden')),
+		).toBe(false);
+	});
+
 	it('derives visible categories from photo metadata', async () => {
 		const dimensions = await getBrowseDimensions(GALLERY.VALID);
 		expect(dimensions.find((item) => item.id === 'year')?.categories).toEqual([
