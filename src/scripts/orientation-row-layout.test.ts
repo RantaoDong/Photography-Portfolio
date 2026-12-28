@@ -17,6 +17,52 @@ const mixedImages: RowImageInput[] = [
 ];
 
 describe('createOrientationRowLayout', () => {
+	it.each([
+		[1200, 6, [6]],
+		[800, 6, [3, 3]],
+		[390, 8, [4, 4]],
+		[1200, 12, [4, 4, 4]],
+	] as const)(
+		'scores Gallery portraits using the rendered area at %ipx (%i images)',
+		(width, count, grouping) => {
+			const photos = Array.from({ length: count }, () => ({ width: 2, height: 3 }));
+			const { boxes } = createOrientationRowLayout(photos, width, {
+				reorderWithinGroup: true,
+				scoreFullWidth: true,
+			});
+			const rows = [...Map.groupBy(boxes, (box) => box.top).values()];
+			expect(rows.map((row) => row.length)).toEqual(grouping);
+			const gap = width <= 640 ? 4 : 10;
+			for (const row of rows) {
+				const expectedHeight = (width - gap * (row.length - 1)) / (row.length * (2 / 3));
+				expect(row[0].left).toBeCloseTo(0);
+				expect(row.at(-1)!.left + row.at(-1)!.width).toBeCloseTo(width);
+				for (const [index, box] of row.entries()) {
+					expect(box.height).toBeCloseTo(expectedHeight);
+					expect(box.width / box.height).toBeCloseTo(2 / 3);
+					if (index > 0) {
+						const previous = row[index - 1];
+						expect(box.left - previous.left - previous.width).toBeCloseTo(gap);
+					}
+				}
+			}
+		},
+	);
+
+	it('keeps Featured Works and constrained Color Tone layouts on their existing scores', () => {
+		const photos = Array.from({ length: 6 }, () => ({ width: 2, height: 3 }));
+		const featured = createOrientationRowLayout(photos, 1200, { reorderWithinGroup: true });
+		expect(featured.boxes[0].height).toBe(1800);
+		const options = { reorderWithinGroup: true, expandRowsToFullWidth: false };
+		const colorTone = createOrientationRowLayout(photos, 1200, options);
+		expect(
+			[...Map.groupBy(colorTone.boxes, (box) => box.top).values()].map((row) => row.length),
+		).toEqual([1, 5]);
+		expect(colorTone.boxes[0].width * colorTone.boxes[0].height).toBeCloseTo(112500);
+		expect(createOrientationRowLayout(photos, 1200, { ...options, scoreFullWidth: true })).toEqual(
+			colorTone,
+		);
+	});
 	it('preserves aspect ratios and never overlaps photographs', () => {
 		const layout = createOrientationRowLayout(mixedImages, 1200);
 
@@ -182,20 +228,22 @@ describe('createOrientationRowLayout', () => {
 		expect(portraitRow).toHaveLength(1);
 	});
 
-	it('keeps existing photo positions stable when a later batch is appended', () => {
+	it.each(['1:2026', '0:2025'])('keeps earlier positions stable across boundary %s', (group) => {
 		const firstBatch = mixedImages.slice(0, 6).map((image) => ({
 			...image,
 			group: '0:2026',
 		}));
 		const secondBatch = mixedImages.slice(6).map((image) => ({
 			...image,
-			group: '1:2025',
+			group,
 		}));
 		const initial = createOrientationRowLayout(firstBatch, 390, {
 			reorderWithinGroup: true,
+			scoreFullWidth: true,
 		});
 		const expanded = createOrientationRowLayout([...firstBatch, ...secondBatch], 390, {
 			reorderWithinGroup: true,
+			scoreFullWidth: true,
 		});
 
 		expect(expanded.boxes.slice(0, firstBatch.length)).toEqual(initial.boxes);

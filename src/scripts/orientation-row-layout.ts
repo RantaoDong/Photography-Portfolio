@@ -20,6 +20,8 @@ export interface RowLayout {
 export interface RowLayoutOptions {
 	reorderWithinGroup?: boolean;
 	expandRowsToFullWidth?: boolean;
+	/** Score rows at their rendered full width. Gallery opts in independently of Featured Works. */
+	scoreFullWidth?: boolean;
 }
 
 type Orientation = 'landscape' | 'portrait';
@@ -60,6 +62,8 @@ export function createOrientationRowLayout(
 
 	const boxes: RowLayoutBox[] = new Array(images.length);
 	const gap = gapFor(containerWidth);
+	const fullWidth = options.expandRowsToFullWidth !== false;
+	const scoreFullWidth = fullWidth && options.scoreFullWidth === true;
 	let top = 0;
 
 	for (const group of splitIntoConsecutiveGroups(images)) {
@@ -73,18 +77,12 @@ export function createOrientationRowLayout(
 			} satisfies IndexedImage;
 		});
 		const normalRows = options.reorderWithinGroup
-			? createBalancedRowsInSourceOrder(items, containerWidth)
-			: createStableRows(items, containerWidth);
-		const rows =
-			options.expandRowsToFullWidth === false
-				? normalRows
-				: repairPortraitOrphanRows(normalRows, containerWidth);
+			? createBalancedRowsInSourceOrder(items, containerWidth, scoreFullWidth)
+			: createStableRows(items, containerWidth, scoreFullWidth);
+		const rows = fullWidth ? repairPortraitOrphanRows(normalRows, containerWidth) : normalRows;
 
 		for (const row of rows) {
-			const rowHeight =
-				options.expandRowsToFullWidth === false
-					? calculateTargetConstrainedHeight(row, containerWidth)
-					: calculateRowHeight(row, containerWidth);
+			const rowHeight = calculateDisplayHeight(row, containerWidth, fullWidth);
 			const contentWidth =
 				row.reduce((sum, item) => sum + rowHeight * item.aspectRatio, 0) +
 				gap * Math.max(0, row.length - 1);
@@ -169,33 +167,41 @@ function isReasonablePortraitPair(row: IndexedImage[], containerWidth: number) {
 	);
 }
 
-function createBalancedRowsInSourceOrder(items: IndexedImage[], containerWidth: number) {
+function createBalancedRowsInSourceOrder(
+	items: IndexedImage[],
+	containerWidth: number,
+	scoreFullWidth: boolean,
+) {
 	const landscapeItems = items.filter((item) => item.orientation === 'landscape');
 	const portraitItems = items.filter((item) => item.orientation === 'portrait');
 	const rows = [
-		...partitionIntoBalancedRows(landscapeItems, containerWidth),
-		...partitionIntoBalancedRows(portraitItems, containerWidth),
+		...partitionIntoBalancedRows(landscapeItems, containerWidth, scoreFullWidth),
+		...partitionIntoBalancedRows(portraitItems, containerWidth, scoreFullWidth),
 	];
 
 	return rows.sort((first, second) => first[0].index - second[0].index);
 }
 
-function createStableRows(items: IndexedImage[], containerWidth: number) {
+function createStableRows(items: IndexedImage[], containerWidth: number, scoreFullWidth: boolean) {
 	const rows: IndexedImage[][] = [];
 	let run: IndexedImage[] = [];
 
 	for (const item of items) {
 		if (run.length > 0 && run[0].orientation !== item.orientation) {
-			rows.push(...partitionIntoBalancedRows(run, containerWidth));
+			rows.push(...partitionIntoBalancedRows(run, containerWidth, scoreFullWidth));
 			run = [];
 		}
 		run.push(item);
 	}
-	if (run.length > 0) rows.push(...partitionIntoBalancedRows(run, containerWidth));
+	if (run.length > 0) rows.push(...partitionIntoBalancedRows(run, containerWidth, scoreFullWidth));
 	return rows;
 }
 
-function partitionIntoBalancedRows(items: IndexedImage[], containerWidth: number) {
+function partitionIntoBalancedRows(
+	items: IndexedImage[],
+	containerWidth: number,
+	scoreFullWidth: boolean,
+) {
 	if (items.length === 0) return [];
 
 	const orientation = items[0].orientation;
@@ -209,7 +215,7 @@ function partitionIntoBalancedRows(items: IndexedImage[], containerWidth: number
 		for (let count = 1; count <= maximumItems && start + count <= items.length; count += 1) {
 			ratioSum += items[start + count - 1].aspectRatio;
 			const row = items.slice(start, start + count);
-			const rowCost = calculateRowCost(row, ratioSum, containerWidth);
+			const rowCost = calculateRowCost(row, ratioSum, containerWidth, scoreFullWidth);
 			const totalCost = rowCost + costs[start + count];
 			if (totalCost < costs[start]) {
 				costs[start] = totalCost;
@@ -227,10 +233,15 @@ function partitionIntoBalancedRows(items: IndexedImage[], containerWidth: number
 	return rows;
 }
 
-function calculateRowCost(row: IndexedImage[], ratioSum: number, containerWidth: number) {
+function calculateRowCost(
+	row: IndexedImage[],
+	ratioSum: number,
+	containerWidth: number,
+	scoreFullWidth: boolean,
+) {
 	const count = row.length;
 	const targetArea = targetAreaFor(containerWidth);
-	const displayedHeight = calculateTargetConstrainedHeight(row, containerWidth);
+	const displayedHeight = calculateDisplayHeight(row, containerWidth, scoreFullWidth);
 	const filledWidth = ratioSum * displayedHeight + gapFor(containerWidth) * (count - 1);
 	const fillRatio = Math.min(1, filledWidth / containerWidth);
 	const areaError = row.reduce((sum, item) => {
@@ -243,6 +254,12 @@ function calculateRowCost(row: IndexedImage[], ratioSum: number, containerWidth:
 	// secondary tie-breaker so a narrow viewport does not squeeze landscape
 	// photos into a tiny but fully-filled row.
 	return areaError * 20 + emptyPenalty ** 2 * 10 + 0.5;
+}
+
+function calculateDisplayHeight(row: IndexedImage[], containerWidth: number, fullWidth: boolean) {
+	return fullWidth
+		? calculateRowHeight(row, containerWidth)
+		: calculateTargetConstrainedHeight(row, containerWidth);
 }
 
 function calculateRowHeight(row: IndexedImage[], containerWidth: number) {

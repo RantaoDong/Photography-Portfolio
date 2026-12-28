@@ -20,7 +20,10 @@ export function setupGallery() {
 			group: `${link.dataset.layoutBatch ?? '0'}:${link.dataset.layoutGroup ?? '__all__'}`,
 		})),
 		container.clientWidth || window.innerWidth,
-		{ reorderWithinGroup: container.dataset.reorderWithinGroup === 'true' },
+		{
+			reorderWithinGroup: container.dataset.reorderWithinGroup === 'true',
+			scoreFullWidth: container.dataset.scoreFullWidth === 'true',
+		},
 	);
 
 	applyImagesStyleBasedOnLayout(imageLinks, layout);

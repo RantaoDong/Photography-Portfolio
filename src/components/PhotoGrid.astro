@@ -8,6 +8,7 @@ interface Props {
 	images: ImageType[];
 	groupByYear?: boolean;
 	reorderWithinGroup?: boolean;
+	scoreFullWidth?: boolean;
 	progressive?: boolean;
 	batchSize?: number;
 }
@@ -16,6 +17,7 @@ const {
 	images,
 	groupByYear = false,
 	reorderWithinGroup = groupByYear,
+	scoreFullWidth = false,
 	progressive = false,
 	batchSize = 40,
 } = Astro.props;
@@ -34,6 +36,7 @@ const deferredBatches = batches.slice(1);
 		id="photo-grid"
 		class="relative w-full mx-auto overflow-hidden"
 		data-reorder-within-group={reorderWithinGroup ? 'true' : 'false'}
+		data-score-full-width={scoreFullWidth ? 'true' : undefined}
 	>
 		{
 			initialImages.map((image, index) => (
