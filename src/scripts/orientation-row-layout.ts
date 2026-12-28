@@ -3,7 +3,7 @@ import {
 	GALLERY_DENSITIES,
 	type GalleryDensity,
 } from './gallery-density.ts';
-import { createGalleryRowScorer, optimizeGalleryRows } from './gallery-row-optimization.ts';
+import { createGalleryRowScorer, optimizeGalleryRows, preferredPhotoAreaPenalty } from './gallery-row-optimization.ts';
 
 export interface RowImageInput {
 	width: number;
@@ -84,7 +84,7 @@ export function createOrientationRowLayout(
 				? (options.galleryDensity ?? DEFAULT_GALLERY_DENSITY)
 				: DEFAULT_GALLERY_DENSITY
 		];
-	const scoring = { scoreFullWidth, density };
+	const scoring = { scoreFullWidth, density, preferAreaBand: optimizeNeighbors };
 	const scorer = optimizeNeighbors
 		? createGalleryRowScorer<IndexedImage>(
 				targetAreaFor(containerWidth, density.edgeScale),
@@ -231,6 +231,7 @@ function createStableRows(items: IndexedImage[], containerWidth: number, scoring
 interface RowScoring {
 	scoreFullWidth: boolean;
 	density: DensitySettings;
+	preferAreaBand: boolean;
 }
 
 function partitionIntoBalancedRows(
@@ -259,7 +260,7 @@ function partitionIntoBalancedRows(
 				row,
 				ratioSum,
 				containerWidth,
-				scoring.scoreFullWidth,
+				scoring,
 				targetArea,
 			);
 			const totalCost = rowCost + costs[start + count];
@@ -283,23 +284,26 @@ function calculateRowCost(
 	row: IndexedImage[],
 	ratioSum: number,
 	containerWidth: number,
-	scoreFullWidth: boolean,
+	scoring: RowScoring,
 	targetArea: number,
 ) {
 	const count = row.length;
-	const displayedHeight = calculateDisplayHeight(row, containerWidth, scoreFullWidth);
+	const displayedHeight = calculateDisplayHeight(row, containerWidth, scoring.scoreFullWidth);
 	const filledWidth = ratioSum * displayedHeight + gapFor(containerWidth) * (count - 1);
 	const fillRatio = Math.min(1, filledWidth / containerWidth);
+	let bandPenalty = 0;
 	const areaError = row.reduce((sum, item) => {
 		const area = item.aspectRatio * displayedHeight ** 2;
-		return sum + Math.log(area / targetArea) ** 2;
+		const logArea = Math.log(area / targetArea);
+		if (scoring.preferAreaBand) bandPenalty += preferredPhotoAreaPenalty(logArea);
+		return sum + logArea ** 2;
 	}, 0);
 	const emptyPenalty = Math.max(0, 0.85 - fillRatio);
 
 	// Comparable photo area is the primary goal. Density is deliberately a
 	// secondary tie-breaker so a narrow viewport does not squeeze landscape
 	// photos into a tiny but fully-filled row.
-	return areaError * 20 + emptyPenalty ** 2 * 10 + 0.5;
+	return areaError * 20 + emptyPenalty ** 2 * 10 + 0.5 + bandPenalty;
 }
 
 function calculateDisplayHeight(row: IndexedImage[], containerWidth: number, fullWidth: boolean) {

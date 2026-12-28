@@ -1,10 +1,12 @@
-import { DEFAULT_GALLERY_DENSITY, GALLERY_DENSITIES } from './gallery-density.ts';
+import { DEFAULT_GALLERY_DENSITY, GALLERY_DENSITIES, GALLERY_PREFERRED_AREA } from './gallery-density.ts';
 
 export const GALLERY_ROW_OPTIMIZATION = {
 	windowRows: 4,
 	passes: 2,
 	maxMixedItems: 4,
 	areaWeight: 20,
+	preferredAreaWeight: 12,
+	preferredAreaSoftness: 0.15,
 	rowCost: 0.5,
 	extremeAreaRatio: 1.8,
 	extremeAreaWeight: 65,
@@ -13,7 +15,7 @@ export const GALLERY_ROW_OPTIMIZATION = {
 	withinRowFreeRatio: 1.5,
 	withinRowWeight: 9,
 	adjacentFreeRatio: 1.15,
-	adjacentWeight: 55,
+	adjacentWeight: 45,
 	mixedRowCost: 1.5,
 	inversionCost: 0.45,
 	minimumImprovement: 1e-6,
@@ -39,6 +41,16 @@ function excess(value: number, threshold: number) {
 	return Math.max(0, value - threshold) ** 2;
 }
 
+const lowerLogArea = Math.log(GALLERY_PREFERRED_AREA.lower);
+const upperLogArea = Math.log(GALLERY_PREFERRED_AREA.upper);
+
+export function preferredPhotoAreaPenalty(logArea: number) {
+	const distance = Math.max(0, lowerLogArea - logArea, logArea - upperLogArea);
+	const { preferredAreaWeight, preferredAreaSoftness } = GALLERY_ROW_OPTIMIZATION;
+	// Increase pressure just outside the band; the separate extreme term handles the far tails.
+	return preferredAreaWeight * (distance / (preferredAreaSoftness + distance)) ** 2;
+}
+
 export function createGalleryRowScorer<T extends GalleryRowItem>(
 	targetArea: number,
 	heightFor: (row: T[]) => number,
@@ -61,6 +73,7 @@ export function createGalleryRowScorer<T extends GalleryRowItem>(
 			minimum = Math.min(minimum, logArea);
 			maximum = Math.max(maximum, logArea);
 			cost += settings.areaWeight * logArea ** 2;
+			cost += preferredPhotoAreaPenalty(logArea);
 			cost += settings.extremeAreaWeight * excess(Math.abs(logArea), extreme);
 			cost += settings.minWidthWeight * excess(Math.log(minimumWidth / (aspectRatio * height)), 0);
 		}
@@ -205,6 +218,7 @@ export function optimizeGalleryRows<T extends GalleryRowItem>(
 					[...landscape, ...portrait],
 					[...portrait, ...landscape],
 					firstIsLandscape ? interleave(landscape, portrait) : interleave(portrait, landscape),
+					firstIsLandscape ? interleave(portrait, landscape) : interleave(landscape, portrait),
 				);
 			}
 			const seen = new Set<string>();

@@ -8,6 +8,9 @@ export type GalleryDensity = 0 | 1 | 2;
 export const DEFAULT_GALLERY_DENSITY: GalleryDensity = 1;
 export const GALLERY_DENSITY_KEY = 'gallery-photo-density';
 
+/** Relative to the selected density's global target area, not to the current collection. */
+export const GALLERY_PREFERRED_AREA = { lower: 0.75, upper: 1.25 } as const;
+
 export function parseGalleryDensity(value: string | null): GalleryDensity {
 	if (value === '0') return 0;
 	if (value === '2') return 2;
