@@ -3,7 +3,11 @@ import {
 	GALLERY_DENSITIES,
 	type GalleryDensity,
 } from './gallery-density.ts';
-import { createGalleryRowScorer, optimizeGalleryRows, preferredPhotoAreaPenalty } from './gallery-row-optimization.ts';
+import {
+	createGalleryRowScorer,
+	optimizeGalleryRows,
+	preferredPhotoAreaPenalty,
+} from './gallery-row-optimization.ts';
 
 export interface RowImageInput {
 	width: number;
@@ -256,13 +260,7 @@ function partitionIntoBalancedRows(
 		for (let count = 1; count <= maximumItems && start + count <= items.length; count += 1) {
 			ratioSum += items[start + count - 1].aspectRatio;
 			const row = items.slice(start, start + count);
-			const rowCost = calculateRowCost(
-				row,
-				ratioSum,
-				containerWidth,
-				scoring,
-				targetArea,
-			);
+			const rowCost = calculateRowCost(row, ratioSum, containerWidth, scoring, targetArea);
 			const totalCost = rowCost + costs[start + count];
 			if (totalCost < costs[start]) {
 				costs[start] = totalCost;

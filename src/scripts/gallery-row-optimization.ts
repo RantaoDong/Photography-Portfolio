@@ -1,4 +1,8 @@
-import { DEFAULT_GALLERY_DENSITY, GALLERY_DENSITIES, GALLERY_PREFERRED_AREA } from './gallery-density.ts';
+import {
+	DEFAULT_GALLERY_DENSITY,
+	GALLERY_DENSITIES,
+	GALLERY_PREFERRED_AREA,
+} from './gallery-density.ts';
 
 export const GALLERY_ROW_OPTIMIZATION = {
 	windowRows: 4,

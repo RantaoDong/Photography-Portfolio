@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createOrientationRowLayout, type RowImageInput } from './orientation-row-layout';
-import { DEFAULT_GALLERY_DENSITY, GALLERY_PREFERRED_AREA, parseGalleryDensity } from './gallery-density.ts';
-import { createGalleryRowScorer, optimizeGalleryRows, preferredPhotoAreaPenalty } from './gallery-row-optimization.ts';
+import {
+	DEFAULT_GALLERY_DENSITY,
+	GALLERY_PREFERRED_AREA,
+	parseGalleryDensity,
+} from './gallery-density.ts';
+import {
+	createGalleryRowScorer,
+	optimizeGalleryRows,
+	preferredPhotoAreaPenalty,
+} from './gallery-row-optimization.ts';
 
 const mixedImages: RowImageInput[] = [
 	{ width: 1600, height: 900 },
@@ -23,7 +31,10 @@ describe('createOrientationRowLayout', () => {
 		const lower = Math.log(GALLERY_PREFERRED_AREA.lower);
 		const upper = Math.log(GALLERY_PREFERRED_AREA.upper);
 		for (const logArea of [lower, 0, upper]) expect(preferredPhotoAreaPenalty(logArea)).toBe(0);
-		for (const [edge, direction] of [[lower, -1], [upper, 1]]) {
+		for (const [edge, direction] of [
+			[lower, -1],
+			[upper, 1],
+		]) {
 			expect(preferredPhotoAreaPenalty(edge + direction * 0.00001)).toBeLessThan(0.000001);
 			expect(preferredPhotoAreaPenalty(edge + direction * 0.2)).toBeGreaterThan(
 				preferredPhotoAreaPenalty(edge + direction * 0.1),
