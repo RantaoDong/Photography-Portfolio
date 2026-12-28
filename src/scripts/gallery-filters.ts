@@ -40,6 +40,7 @@ async function loadGallery(url: string, addHistoryEntry: boolean, focusedControl
 	try {
 		const response = await fetch(url, {
 			signal: request.signal,
+			cache: 'no-cache',
 			headers: { 'X-Requested-With': 'gallery-filter' },
 		});
 		if (!response.ok) throw new Error(`Gallery request failed with ${response.status}`);
@@ -73,6 +74,14 @@ async function loadGallery(url: string, addHistoryEntry: boolean, focusedControl
 	} catch (error) {
 		if (request.signal.aborted) return;
 		currentBrowser.removeAttribute('aria-busy');
+		for (const select of currentBrowser.querySelectorAll<HTMLSelectElement>(
+			'[data-gallery-filter-select]',
+		)) {
+			// A failed fetch has not changed the displayed collection.
+			select.selectedIndex = Array.from(select.options).findIndex(
+				(option) => option.defaultSelected,
+			);
+		}
 		console.error(error);
 	} finally {
 		if (activeRequest === request) activeRequest = null;

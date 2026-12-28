@@ -6,6 +6,7 @@ import type { GalleryData, GalleryPhoto } from '../src/data/galleryData.ts';
 import {
 	checkConsistency,
 	commitImport,
+	commitPhotoUpdate,
 	commitRemoval,
 	deriveMetadataOptions,
 	GalleryConflictError,
@@ -36,6 +37,37 @@ describe('photo library workflow', () => {
 
 	afterEach(async () => {
 		await fs.rm(root, { recursive: true, force: true });
+	});
+
+	it('persists single and batch taxonomy edits to the same YAML without changing IDs or paths', async () => {
+		const original = [createPhoto('photo-0001'), createPhoto('photo-0002')];
+		await writeGalleryFileAtomic(createGallery(original), metadataFile);
+		const initial = await readGallerySnapshot(metadataFile);
+		const single = await commitPhotoUpdate(
+			['photo-0001'],
+			{ place: 'Uppsala' },
+			initial.revision,
+			metadataFile,
+		);
+		const diskAfterSingle = await readGalleryFile(metadataFile);
+		expect(diskAfterSingle.photos.map(({ taxonomy }) => taxonomy.place)).toEqual([
+			['Uppsala'],
+			original[1].taxonomy.place,
+		]);
+		await commitPhotoUpdate(
+			original.map(({ id }) => id),
+			{ subjects: { operation: 'replace', values: ['Nature'] } },
+			single.revision,
+			metadataFile,
+		);
+		const diskAfterBatch = await readGalleryFile(metadataFile);
+		expect(diskAfterBatch.photos.map(({ taxonomy }) => taxonomy.subject)).toEqual([
+			['Nature'],
+			['Nature'],
+		]);
+		expect(diskAfterBatch.photos.map(({ id, file }) => ({ id, file }))).toEqual(
+			original.map(({ id, file }) => ({ id, file })),
+		);
 	});
 
 	it('finds missing files and image files without metadata', async () => {

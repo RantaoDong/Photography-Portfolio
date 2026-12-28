@@ -538,8 +538,9 @@ photos:
       year: true
       place: true
       subject: true
+      all: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0031
@@ -8928,7 +8929,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0493
@@ -9054,7 +9055,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0500
@@ -11196,7 +11197,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0616
@@ -12107,7 +12108,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0664
@@ -12447,7 +12448,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0682
@@ -12576,11 +12577,11 @@ photos:
       year:
         - '2026'
       place:
-        - Uppsala
+        - Stockholm
       subject:
         - Events
       subject_detail:
-        - Uppsala Pride 2026
+        - Stockholm Pride 2026
     browse:
       all: true
       year: true
@@ -12627,7 +12628,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0691
@@ -12647,7 +12648,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0692

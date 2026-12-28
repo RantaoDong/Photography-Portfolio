@@ -300,6 +300,15 @@ Set `published: false` to hide a photograph from the public site without deletin
 
 Pushing `main` runs the repository's GitHub Actions checks and deploys the generated `dist/` directory to GitHub Pages.
 
+Photo Manager saves taxonomy and visibility edits to `src/gallery/gallery.yaml`. When running
+`npm run dev`, an open page reloads when that file changes and Astro regenerates the development route
+list on demand. A development server restart and color analysis are unnecessary for taxonomy-only edits.
+
+`npm run preview` serves the last production build. Run `npm run build` first to preview the latest
+metadata and category routes. The public website uses the last successful GitHub Pages deployment.
+Include the saved YAML in the next commit to `main` and wait for Pages to finish deploying before
+comparing the public categories with Photo Manager.
+
 ## Acknowledgement
 
 Adapted from [rockem/astro-photography-portfolio](https://github.com/rockem/astro-photography-portfolio).

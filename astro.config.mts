@@ -7,6 +7,9 @@ import { isPublicPhoto, loadGallery } from './src/data/galleryData.ts';
 const imageModule = fileURLToPath(
 	new URL('./src/data/gallery-image-modules.ts', import.meta.url),
 ).replaceAll('\\', '/');
+const galleryMetadataFile = fileURLToPath(
+	new URL('./src/gallery/gallery.yaml', import.meta.url),
+).replaceAll('\\', '/');
 
 // https://astro.build/config
 export default defineConfig({
@@ -15,6 +18,16 @@ export default defineConfig({
 	vite: {
 		plugins: [
 			tailwindcss(),
+			{
+				name: 'reload-gallery-metadata',
+				apply: 'serve',
+				handleHotUpdate({ file, server }) {
+					if (file.replaceAll('\\', '/') !== galleryMetadataFile) return;
+					// The catalog is read from disk, outside Vite's normal module dependency graph.
+					server.ws.send({ type: 'full-reload' });
+					return [];
+				},
+			},
 			{
 				name: 'public-gallery-images',
 				apply: 'build',
