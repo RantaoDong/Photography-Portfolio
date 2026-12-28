@@ -9,9 +9,10 @@ import {
 	libraryPaths,
 	listPhotoFiles,
 	nextPhotoNumber,
-	readGalleryFile,
+	readGallerySnapshot,
 	type ImportPlan,
 } from './photo-library.ts';
+import { preprocessPhotos } from './photo-preprocess.ts';
 
 interface Answers {
 	taxonomy: PhotoTaxonomy;
@@ -20,6 +21,10 @@ interface Answers {
 }
 
 async function main() {
+	if (process.argv.includes('--retry')) {
+		await runPreprocessing();
+		return;
+	}
 	if (!process.stdin.isTTY || !process.stdout.isTTY)
 		throw new Error('The photo importer requires an interactive terminal.');
 
@@ -29,7 +34,7 @@ async function main() {
 		return;
 	}
 
-	const gallery = await readGalleryFile();
+	const { gallery, revision } = await readGallerySnapshot();
 	const startNumber = nextPhotoNumber(gallery, await listPhotoFiles());
 	const prompt = createInterface({ input: process.stdin, output: process.stdout });
 
@@ -68,12 +73,21 @@ async function main() {
 			return;
 		}
 
-		await commitImport(plans, gallery);
-		console.log(`\nImported ${plans.length} photo(s) successfully:`);
+		await commitImport(plans, gallery, libraryPaths, revision);
+		console.log(`\nRegistered ${plans.length} photo(s):`);
 		for (const plan of plans) console.log(`- ${plan.id} (${plan.photo.file})`);
 		console.log('The original incoming files were moved into src/gallery/photos.');
+		await runPreprocessing(plans.map(({ id }) => id));
 	} finally {
 		prompt.close();
+	}
+}
+
+async function runPreprocessing(ids?: string[]) {
+	const report = await preprocessPhotos({ ids, log: console.log });
+	if (report.failures.length) {
+		console.error('Preprocessing incomplete. Retry with npm run photo:import -- --retry.');
+		process.exitCode = 1;
 	}
 }
 

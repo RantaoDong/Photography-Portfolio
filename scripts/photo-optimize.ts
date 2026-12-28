@@ -1,28 +1,213 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
-import { askYesNo } from './photo-import.ts';
-import { checkConsistency, readGalleryFile, resolvePhotoPath } from './photo-library.ts';
+import type { GalleryPhoto } from '../src/data/galleryData.ts';
+import { libraryPaths, readGalleryFile, resolvePhotoPath } from './photo-library.ts';
+import {
+	fingerprint,
+	fingerprintIfPresent,
+	readJson,
+	reportFailure,
+	writeJsonAtomic,
+	type ProcessingReport,
+} from './photo-processing-state.ts';
 
 const DEFAULT_MAX_EDGE = 2560;
 const DEFAULT_QUALITY = 84;
+// Bump when encoding, orientation handling, or output policy changes.
+const optimizationVersion = 1;
 
-interface OptimizationPlan {
-	file: string;
-	absolutePath: string;
-	width: number;
-	height: number;
-	bytes: number;
+interface OptimizationRecord {
+	source: string;
+	output: string;
+	previousOutput?: string;
+	settings: string;
 }
 
-interface OptimizationResult {
-	beforeBytes: number;
-	afterBytes: number;
-	replaced: boolean;
+interface OptimizationOptions {
+	maxEdge?: number;
+	quality?: number;
+	force?: boolean;
+	paths?: typeof libraryPaths;
+}
+
+export function optimizationRecordPath(paths: typeof libraryPaths, id: string) {
+	const key = createHash('sha256').update(id).digest('hex');
+	return path.join(paths.repositoryRoot, '.photo-processing', 'optimization', `${key}.json`);
+}
+
+export async function optimizedAfter(
+	paths: typeof libraryPaths,
+	id: string,
+	hash: string,
+	timestamp: number,
+) {
+	const file = optimizationRecordPath(paths, id);
+	const record = await readJson<OptimizationRecord>(file);
+	return (
+		record?.output === hash && record.source !== hash && (await fs.stat(file)).mtimeMs > timestamp
+	);
+}
+
+export async function planOptimization(
+	photos: GalleryPhoto[],
+	{
+		maxEdge = DEFAULT_MAX_EDGE,
+		quality = DEFAULT_QUALITY,
+		force,
+		paths = libraryPaths,
+	}: OptimizationOptions = {},
+) {
+	const settings = JSON.stringify([optimizationVersion, maxEdge, quality]);
+	const cache = path.join(paths.repositoryRoot, '.photo-processing');
+	const report: ProcessingReport = { processed: 0, skipped: 0, failures: [] };
+	const changed = new Set<string>();
+	const jobs: Array<{ id: string; run: () => Promise<boolean> }> = [];
+	for (const photo of photos) {
+		if (!/\.jpe?g$/i.test(photo.file)) continue;
+		try {
+			const file = resolvePhotoPath(photo.file, paths.photosDirectory);
+			const recordFile = optimizationRecordPath(paths, photo.id);
+			const record = await readJson<OptimizationRecord>(recordFile);
+			const current = await fingerprintIfPresent(file);
+			if (!force && current && current === record?.output && record.settings === settings) {
+				report.skipped++;
+				continue;
+			}
+
+			const knownSource =
+				(!current || current === record?.output || current === record?.previousOutput) &&
+				/^[a-f0-9]{64}$/.test(record?.source ?? '')
+					? record?.source
+					: undefined;
+			const sourceHash = knownSource ?? current;
+			if (!sourceHash)
+				throw new Error('Registered JPEG is missing and no cached original is available.');
+			const original = path.join(cache, 'originals', `${sourceHash}.jpg`);
+			let source = file;
+			if (knownSource && (await fingerprintIfPresent(original)) === knownSource) {
+				source = original;
+			} else if (!current) {
+				throw new Error('Registered JPEG and its cached original are unavailable.');
+			}
+			const effectiveSourceHash = source === original ? sourceHash : current!;
+			const metadata = await sharp(source).metadata();
+			if (!metadata.width || !metadata.height) throw new Error('Could not read JPEG dimensions.');
+			// Existing web-sized JPEGs can establish their baseline without recompression.
+			const encode =
+				force ||
+				Math.max(metadata.width, metadata.height) > maxEdge ||
+				Boolean(record && record.settings !== settings);
+			const needsWrite = encode || source !== file;
+			jobs.push({
+				id: photo.id,
+				run: async () => {
+					const save = async (output: string) => {
+						if ((await fingerprintIfPresent(file)) !== current)
+							throw new Error('Registered JPEG changed during optimization. Retry preprocessing.');
+						await writeJsonAtomic(recordFile, {
+							source: effectiveSourceHash,
+							output,
+							previousOutput: current !== output ? current : undefined,
+							settings,
+						});
+					};
+					if (!needsWrite) {
+						await save(effectiveSourceHash);
+						return false;
+					}
+					if (source === file) {
+						const backup = path.join(cache, 'originals', `${effectiveSourceHash}.jpg`);
+						await fs.mkdir(path.dirname(backup), { recursive: true });
+						if ((await fingerprintIfPresent(backup)) !== effectiveSourceHash) {
+							await fs.copyFile(file, backup);
+							if ((await fingerprint(backup)) !== effectiveSourceHash)
+								throw new Error(
+									'Source JPEG changed while retaining its original. Retry preprocessing.',
+								);
+						}
+					}
+					let outputHash = current;
+					await optimizeJpegFile(file, maxEdge, quality, source, encode, async (output) => {
+						await save(output);
+						outputHash = output;
+					});
+					if (outputHash !== current) {
+						changed.add(photo.id);
+						await writeJsonAtomic(recordFile, {
+							source: effectiveSourceHash,
+							output: outputHash,
+							settings,
+						});
+					}
+					return true;
+				},
+			});
+		} catch (error) {
+			reportFailure(report, photo.id, error);
+		}
+	}
+	return {
+		report,
+		changed,
+		count: jobs.length,
+		async run() {
+			for (const job of jobs) {
+				try {
+					if (await job.run()) report.processed++;
+					else report.skipped++;
+				} catch (error) {
+					reportFailure(report, job.id, error);
+				}
+			}
+			return report;
+		},
+	};
+}
+
+export async function optimizeJpegFile(
+	file: string,
+	maxEdge = DEFAULT_MAX_EDGE,
+	quality = DEFAULT_QUALITY,
+	source = file,
+	encode = true,
+	save?: (output: string) => Promise<void>,
+) {
+	const temporary = path.join(
+		path.dirname(file),
+		`.${path.basename(file)}.optimize-${randomUUID()}.tmp`,
+	);
+	try {
+		const before = await fs.stat(source);
+		if (encode) {
+			await sharp(source)
+				.rotate()
+				.resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true })
+				.jpeg({ quality, progressive: true, chromaSubsampling: '4:2:0' })
+				.keepMetadata()
+				.toFile(temporary);
+			const output = await sharp(temporary).metadata();
+			if (!output.width || !output.height || Math.max(output.width, output.height) > maxEdge)
+				throw new Error(`Optimized image failed dimension validation: ${file}`);
+		}
+		const sourceMetadata = await sharp(source).metadata();
+		const oversized = Math.max(sourceMetadata.width ?? 0, sourceMetadata.height ?? 0) > maxEdge;
+		const useEncoded = encode && (oversized || (await fs.stat(temporary)).size < before.size);
+		if (!useEncoded && source === file) {
+			await save?.(await fingerprint(file));
+			return;
+		}
+		if (!useEncoded) await fs.copyFile(source, temporary);
+		// Record both hashes before swapping so interruption is recoverable on either side.
+		await save?.(await fingerprint(temporary));
+		await fs.rename(temporary, file);
+	} finally {
+		await fs.rm(temporary, { force: true });
+	}
 }
 
 async function main() {
@@ -30,162 +215,36 @@ async function main() {
 		options: {
 			'max-edge': { type: 'string', default: String(DEFAULT_MAX_EDGE) },
 			quality: { type: 'string', default: String(DEFAULT_QUALITY) },
-			'dry-run': { type: 'boolean', default: false },
-			yes: { type: 'boolean', short: 'y', default: false },
+			'dry-run': { type: 'boolean' },
+			yes: { type: 'boolean', short: 'y' },
+			force: { type: 'boolean' },
 		},
 	});
 	const maxEdge = parseInteger(values['max-edge'], 'max-edge', 800, 8000);
 	const quality = parseInteger(values.quality, 'quality', 40, 95);
-
-	const gallery = await readGalleryFile();
-	const consistency = await checkConsistency(gallery);
-	if (
-		consistency.missingFiles.length > 0 ||
-		consistency.orphanFiles.length > 0 ||
-		consistency.duplicateIds.length > 0 ||
-		consistency.duplicateFiles.length > 0
-	) {
-		throw new Error('The photo library is not synchronized. Run npm run photo:check first.');
-	}
-
-	const plans: OptimizationPlan[] = [];
-	let totalBytes = 0;
-	let alreadySized = 0;
-	for (const photo of gallery.photos) {
-		const absolutePath = resolvePhotoPath(photo.file);
-		const extension = path.extname(absolutePath).toLowerCase();
-		if (extension !== '.jpg' && extension !== '.jpeg') continue;
-		const [metadata, stat] = await Promise.all([
-			sharp(absolutePath).metadata(),
-			fs.stat(absolutePath),
-		]);
-		if (!metadata.width || !metadata.height)
-			throw new Error(`Could not read image dimensions: ${photo.file}`);
-		totalBytes += stat.size;
-		if (Math.max(metadata.width, metadata.height) <= maxEdge) {
-			alreadySized += 1;
-			continue;
-		}
-		plans.push({
-			file: photo.file,
-			absolutePath,
-			width: metadata.width,
-			height: metadata.height,
-			bytes: stat.size,
-		});
-	}
-
-	const candidateBytes = plans.reduce((sum, plan) => sum + plan.bytes, 0);
-	console.log('Photo optimization preview\n==========================');
-	console.log(`JPEG photographs in library: ${gallery.photos.length}`);
-	console.log(`Current JPEG size: ${formatBytes(totalBytes)}`);
-	console.log(`Maximum long edge: ${maxEdge}px`);
-	console.log(`JPEG quality: ${quality}`);
-	console.log(`Already within size limit: ${alreadySized}`);
-	console.log(`Files to optimize: ${plans.length} (${formatBytes(candidateBytes)})`);
-	console.log('Filenames and gallery metadata entries will not change.');
-
-	if (plans.length === 0) {
-		console.log('\nNothing needs optimization.');
-		return;
-	}
-	if (values['dry-run']) {
-		console.log('\nDry run complete. Nothing was changed.');
-		return;
-	}
-
-	if (!values.yes) {
-		if (!process.stdin.isTTY || !process.stdout.isTTY)
-			throw new Error('Interactive confirmation is required. Re-run in a terminal or pass --yes.');
-		const prompt = createInterface({ input: process.stdin, output: process.stdout });
-		try {
-			const confirmed = await askYesNo(
-				prompt,
-				`Resize and replace ${plans.length} JPEG file(s)?`,
-				false,
-			);
-			if (!confirmed) {
-				console.log('Optimization cancelled. Nothing was changed.');
-				return;
+	const plan = await planOptimization((await readGalleryFile()).photos, {
+		maxEdge,
+		quality,
+		force: values.force,
+	});
+	console.log(`JPEGs to check or regenerate: ${plan.count}; cache hits: ${plan.report.skipped}`);
+	if (!values['dry-run'] && plan.count) {
+		if (!values.yes) {
+			if (!process.stdin.isTTY || !process.stdout.isTTY)
+				throw new Error('Interactive confirmation is required. Pass --yes to run unattended.');
+			const { askYesNo } = await import('./photo-import.ts');
+			const prompt = createInterface({ input: process.stdin, output: process.stdout });
+			try {
+				if (!(await askYesNo(prompt, 'Apply JPEG optimization?', false))) return;
+			} finally {
+				prompt.close();
 			}
-		} finally {
-			prompt.close();
 		}
+		await plan.run();
 	}
-
-	let beforeBytes = 0;
-	let afterBytes = 0;
-	let replaced = 0;
-	for (const [index, plan] of plans.entries()) {
-		const result = await optimizeJpegFile(plan.absolutePath, maxEdge, quality);
-		beforeBytes += result.beforeBytes;
-		afterBytes += result.afterBytes;
-		if (result.replaced) replaced += 1;
-		if ((index + 1) % 10 === 0 || index === plans.length - 1) {
-			console.log(`Processed ${index + 1}/${plans.length}...`);
-		}
-	}
-
-	console.log('\nOptimization complete\n=====================');
-	console.log(`Files replaced: ${replaced}`);
-	console.log(`Before: ${formatBytes(beforeBytes)}`);
-	console.log(`After: ${formatBytes(afterBytes)}`);
-	console.log(`Saved: ${formatBytes(Math.max(0, beforeBytes - afterBytes))}`);
-}
-
-export async function optimizeJpegFile(
-	file: string,
-	maxEdge = DEFAULT_MAX_EDGE,
-	quality = DEFAULT_QUALITY,
-): Promise<OptimizationResult> {
-	const directory = path.dirname(file);
-	const extension = path.extname(file);
-	const stem = path.basename(file, extension);
-	const temporary = path.join(directory, `.${stem}.optimize-${randomUUID()}${extension}`);
-	const backup = path.join(directory, `.${stem}.backup-${randomUUID()}${extension}`);
-	const before = await fs.stat(file);
-
-	try {
-		await sharp(file)
-			.rotate()
-			.resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true })
-			.jpeg({ quality, progressive: true, chromaSubsampling: '4:2:0' })
-			.keepMetadata()
-			.toFile(temporary);
-
-		const [outputMetadata, outputStat] = await Promise.all([
-			sharp(temporary).metadata(),
-			fs.stat(temporary),
-		]);
-		if (
-			!outputMetadata.width ||
-			!outputMetadata.height ||
-			Math.max(outputMetadata.width, outputMetadata.height) > maxEdge
-		) {
-			throw new Error(`Optimized image failed dimension validation: ${file}`);
-		}
-		if (outputStat.size >= before.size) {
-			await fs.rm(temporary, { force: true });
-			return { beforeBytes: before.size, afterBytes: before.size, replaced: false };
-		}
-
-		await fs.rename(file, backup);
-		try {
-			await fs.rename(temporary, file);
-			await fs.rm(backup, { force: true });
-		} catch (error) {
-			await fs.rm(file, { force: true });
-			await fs.rename(backup, file);
-			throw error;
-		}
-		return { beforeBytes: before.size, afterBytes: outputStat.size, replaced: true };
-	} finally {
-		await fs.rm(temporary, { force: true });
-		if (await fileExists(backup)) {
-			if (!(await fileExists(file))) await fs.rename(backup, file);
-			else await fs.rm(backup, { force: true });
-		}
-	}
+	console.log(`Optimized: ${plan.report.processed}; skipped: ${plan.report.skipped}`);
+	for (const failure of plan.report.failures) console.error(failure);
+	if (plan.report.failures.length) process.exitCode = 1;
 }
 
 function parseInteger(value: string | undefined, name: string, minimum: number, maximum: number) {
@@ -193,21 +252,6 @@ function parseInteger(value: string | undefined, name: string, minimum: number, 
 	if (!Number.isInteger(parsed) || parsed < minimum || parsed > maximum)
 		throw new Error(`--${name} must be an integer between ${minimum} and ${maximum}.`);
 	return parsed;
-}
-
-function formatBytes(bytes: number) {
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-	if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-	return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
-}
-
-async function fileExists(file: string) {
-	try {
-		await fs.access(file);
-		return true;
-	} catch {
-		return false;
-	}
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -29,3 +29,4 @@ src/data/__tests__/gallery/gallery.yaml
 # local import staging area; keep the folder, never commit staged photographs
 /incoming/**
 !/incoming/.gitkeep
+/.photo-processing/

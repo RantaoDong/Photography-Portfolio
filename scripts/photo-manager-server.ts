@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import sharp from 'sharp';
 import type { GalleryPhoto, PhotoTaxonomy } from '../src/data/galleryData.ts';
+import { preprocessPhotos } from './photo-preprocess.ts';
 import {
 	checkConsistency,
 	commitImport,
@@ -68,6 +69,10 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
 			if (url.pathname === '/api/update') return updatePhotos(body, response);
 			if (url.pathname === '/api/featured-order') return updateFeaturedOrder(body, response);
 			if (url.pathname === '/api/import') return importPhotos(body, response);
+			if (url.pathname === '/api/preprocess') {
+				const preprocessing = await preprocessPhotos({ log: console.log });
+				return sendJson(response, 200, { ...(await createManagerState()), preprocessing });
+			}
 			if (url.pathname === '/api/delete') return deletePhotos(body, response);
 			if (url.pathname === '/api/remove-missing-metadata')
 				return removeMissingMetadata(body, response);
@@ -171,7 +176,12 @@ async function importPhotos(body: unknown, response: ServerResponse) {
 	});
 
 	await commitImport(plans, snapshot.gallery, libraryPaths, snapshot.revision);
-	return sendJson(response, 200, await createManagerState());
+	console.log(`Registered ${plans.length} photo(s): ${plans.map(({ id }) => id).join(', ')}`);
+	const preprocessing = await preprocessPhotos({
+		ids: plans.map(({ id }) => id),
+		log: console.log,
+	});
+	return sendJson(response, 200, { ...(await createManagerState()), preprocessing });
 }
 
 async function deletePhotos(body: unknown, response: ServerResponse) {

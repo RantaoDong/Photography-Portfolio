@@ -9036,7 +9036,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0499
@@ -9264,7 +9264,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -9283,7 +9282,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -9302,7 +9300,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -9321,7 +9318,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -9518,7 +9514,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0525
@@ -9610,7 +9606,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -9701,7 +9696,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -9720,7 +9714,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -9758,7 +9751,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -10090,7 +10082,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0556
@@ -10126,7 +10118,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0558
@@ -10180,7 +10172,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0561
@@ -10270,7 +10262,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0566
@@ -10654,7 +10646,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0586
@@ -10734,7 +10726,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0590
@@ -10754,7 +10746,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0591
@@ -11024,7 +11016,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0606
@@ -11144,7 +11136,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11163,7 +11154,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11182,7 +11172,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11201,7 +11190,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11227,7 +11215,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0617
@@ -11239,7 +11227,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11258,7 +11245,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11277,7 +11263,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11296,7 +11281,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11360,7 +11344,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0624
@@ -11372,7 +11356,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11410,7 +11393,6 @@ photos:
         - Stockholm
       subject:
         - Nature
-        - Street/City
     browse:
       all: true
       year: true
@@ -11657,7 +11639,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0639
@@ -11777,7 +11759,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0645
@@ -12441,6 +12423,304 @@ photos:
         - NewYork
       subject:
         - Street/City
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0681
+    file: photos/photo-0681.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - BalticSea
+      subject:
+        - Nature
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0682
+    file: photos/photo-0682.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Stockholm Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0683
+    file: photos/photo-0683.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Stockholm Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0684
+    file: photos/photo-0684.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Stockholm Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0685
+    file: photos/photo-0685.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Stockholm Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0686
+    file: photos/photo-0686.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Stockholm Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0687
+    file: photos/photo-0687.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Stockholm Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0688
+    file: photos/photo-0688.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Uppsala
+      subject:
+        - Events
+      subject_detail:
+        - Uppsala Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0689
+    file: photos/photo-0689.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Uppsala
+      subject:
+        - Events
+      subject_detail:
+        - Uppsala Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0690
+    file: photos/photo-0690.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Uppsala
+      subject:
+        - Events
+      subject_detail:
+        - Uppsala Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0691
+    file: photos/photo-0691.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Uppsala
+      subject:
+        - Events
+      subject_detail:
+        - Uppsala Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0692
+    file: photos/photo-0692.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Midsommar i Stockholm 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0693
+    file: photos/photo-0693.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Midsommar i Stockholm 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0694
+    file: photos/photo-0694.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Midsommar i Stockholm 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0695
+    file: photos/photo-0695.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Stockholm
+      subject:
+        - Events
+      subject_detail:
+        - Midsommar i Stockholm 2026
     browse:
       all: true
       year: true

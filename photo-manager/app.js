@@ -58,6 +58,7 @@ document
 document.querySelector('#status-button').addEventListener('click', openStatus);
 document.querySelector('#featured-order-button').addEventListener('click', openFeaturedOrder);
 document.querySelector('#import-button').addEventListener('click', openImport);
+document.querySelector('#preprocess-button').addEventListener('click', retryPreprocessing);
 document.querySelector('#select-all-button').addEventListener('click', selectVisible);
 document.querySelector('#clear-selection-button').addEventListener('click', () => {
 	selectedIds.clear();
@@ -1057,6 +1058,9 @@ function buildImportItems() {
 }
 
 async function confirmImport() {
+	const button = document.querySelector('#confirm-import-button');
+	button.disabled = true;
+	button.textContent = 'Importing and preprocessing…';
 	try {
 		const items = buildImportItems();
 		const response = await api('/api/import', { revision: libraryState.revision, items });
@@ -1065,10 +1069,40 @@ async function confirmImport() {
 		elements.importDialog.close();
 		selectedIds.clear();
 		render();
-		showNotice(`Imported ${items.length} photograph(s).`);
+		showPreprocessingReport(response.preprocessing, `Imported ${items.length} photograph(s).`);
 	} catch (error) {
 		showNotice(error.message, true);
+	} finally {
+		button.disabled = false;
+		button.textContent = 'Confirm import';
 	}
+}
+
+async function retryPreprocessing(event) {
+	const button = event.currentTarget;
+	button.disabled = true;
+	button.textContent = 'Preprocessing…';
+	try {
+		libraryState = await api('/api/preprocess', {});
+		render();
+		showPreprocessingReport(libraryState.preprocessing);
+	} catch (error) {
+		showNotice(error.message, true);
+	} finally {
+		button.disabled = false;
+		button.textContent = 'Retry preprocessing';
+	}
+}
+
+function showPreprocessingReport({ optimization, analysis, failures }, prefix = '') {
+	const summary = [
+		prefix,
+		`JPEGs optimized or restored: ${optimization.processed}; skipped: ${optimization.skipped}.`,
+		`Analyzed: ${analysis.processed}; skipped: ${analysis.skipped}.`,
+	];
+	if (failures.length)
+		summary.push('Preprocessing incomplete. Use Retry preprocessing.', ...failures);
+	showNotice(summary.filter(Boolean).join(' '), failures.length > 0);
 }
 
 function validateMetadata(metadata) {

@@ -50,12 +50,18 @@ The library can be filtered using the same All, Year, Place, and Subject visibil
 ### Import photographs
 
 1. Put exported, web-ready JPG or JPEG files into `incoming/`.
-2. Run `npm run photo:import`.
+2. Open **Import new photos** in Photo Manager, or run `npm run photo:import`.
 3. Enter batch defaults for year, place, subjects, browsing visibility, and featured status.
 4. Accept those defaults or override them for individual photographs.
 5. Review the complete preview and confirm the import.
 
 Confirmed imports receive stable sequential IDs and filenames such as `photo-0001`. The files are moved into `src/gallery/photos/`, while their metadata is appended to `src/gallery/gallery.yaml`. EXIF data is not used to determine gallery taxonomy.
+
+After registration, both import entry points automatically optimize the new JPEGs and update the
+color analysis for registered photographs, including hidden ones. The import summary reports
+processed, skipped, and failed items. If preprocessing fails, the photos remain registered. Use
+**Retry preprocessing** in Photo Manager or run `npm run photo:import -- --retry` to resume
+for the registered archive without importing the files again.
 
 Files left in `incoming/` are staging files only and never appear on the public site before a confirmed import.
 
@@ -73,13 +79,21 @@ This reports metadata entries with missing files and image files without metadat
 npm run photo:optimize
 ```
 
-The command previews the number and total size of affected JPEGs, then asks for confirmation. By default it limits the long edge to 2560 pixels and writes progressive JPEGs at quality 84. Replacement is staged and validated per file; filenames, paths, and YAML metadata entries remain unchanged. Keep archival originals outside this website repository.
+The command previews the work and asks for confirmation. By default it limits the long edge to 2560
+pixels and writes progressive JPEGs at quality 84. It checks image-content hashes and encoding
+settings, skips valid results, and records existing web-sized JPEGs without recompressing them.
+Replacement is staged and validated. Filenames, paths, and YAML metadata entries remain unchanged.
+Local originals retained by the optimizer in `.photo-processing/` let it restore missing processed
+JPEGs and rebuild with new settings without encoding from its previous output. Keep this directory
+if you want local recovery, and keep archival originals separately. A missing JPEG without a
+retained original must be restored from your archive first.
 
 Preview without changing files, or override the defaults:
 
 ```bash
 npm run photo:optimize -- --dry-run
 npm run photo:optimize -- --max-edge 2560 --quality 84
+npm run photo:optimize -- --force --yes
 ```
 
 ### Remove photographs
@@ -98,14 +112,20 @@ Removal previews both the files and metadata, requires explicit confirmation, an
 
 ## Local color analysis
 
-Generate color features for every photograph currently registered in `src/gallery/gallery.yaml`:
+Update color features incrementally for photographs registered in `src/gallery/gallery.yaml`:
 
 ```bash
 npm run color:analyze
+npm run color:analyze -- --force
 ```
 
-The command analyzes registered photographs whether public or hidden and replaces
-`src/generated/photo-color-features.json` atomically. The generated file contains its schema and
+The command analyzes registered photographs whether public or hidden and updates
+`src/generated/photo-color-features.json` atomically when it changes. Stable photo IDs,
+JPEG content hashes, and the analysis version and settings determine reuse. Metadata-only edits
+do not invalidate features. Compatible records written before fingerprints existed are adopted
+against the current files on first use. If you replaced an image before that baseline and the
+replacement was not tracked by the optimizer, use `--force` to rebuild from the current images.
+The generated file contains its schema and
 analysis versions, analysis settings, perceptual average color, dominant colors and proportions,
 brightness, saturation, a 24-bin hue distribution, neutral-color proportion, and a 4×4 spatial
 grid with up to three local dominant colors per cell. Color diversity, palette concentration, and
