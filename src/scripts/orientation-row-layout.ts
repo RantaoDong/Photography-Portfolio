@@ -22,6 +22,8 @@ export interface RowLayoutOptions {
 	expandRowsToFullWidth?: boolean;
 	/** Score rows at their rendered full width. Gallery opts in independently of Featured Works. */
 	scoreFullWidth?: boolean;
+	/** Enable Gallery's bounded neighboring-row optimization. */
+	optimizeNeighbors?: boolean;
 }
 
 type Orientation = 'landscape' | 'portrait';
@@ -63,7 +65,13 @@ export function createOrientationRowLayout(
 	const boxes: RowLayoutBox[] = new Array(images.length);
 	const gap = gapFor(containerWidth);
 	const fullWidth = options.expandRowsToFullWidth !== false;
-	const scoreFullWidth = fullWidth && options.scoreFullWidth === true;
+	const optimizeNeighbors = fullWidth && options.optimizeNeighbors === true;
+	const scoreFullWidth = fullWidth && (options.scoreFullWidth === true || optimizeNeighbors);
+	const scorer = optimizeNeighbors
+		? createGalleryRowScorer<IndexedImage>(targetAreaFor(containerWidth), (row) =>
+				calculateRowHeight(row, containerWidth),
+			)
+		: undefined;
 	let top = 0;
 
 	for (const group of splitIntoConsecutiveGroups(images)) {
@@ -79,7 +87,11 @@ export function createOrientationRowLayout(
 		const normalRows = options.reorderWithinGroup
 			? createBalancedRowsInSourceOrder(items, containerWidth, scoreFullWidth)
 			: createStableRows(items, containerWidth, scoreFullWidth);
-		const rows = fullWidth ? repairPortraitOrphanRows(normalRows, containerWidth) : normalRows;
+		const rows = scorer
+			? optimizeGalleryRows(normalRows, scorer, options.reorderWithinGroup === true)
+			: fullWidth
+				? repairPortraitOrphanRows(normalRows, containerWidth)
+				: normalRows;
 
 		for (const row of rows) {
 			const rowHeight = calculateDisplayHeight(row, containerWidth, fullWidth);
@@ -319,3 +331,4 @@ function validAspectRatio(width: number, height: number) {
 	}
 	return width / height;
 }
+import { createGalleryRowScorer, optimizeGalleryRows } from './gallery-row-optimization.ts';

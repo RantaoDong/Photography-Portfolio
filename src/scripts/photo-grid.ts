@@ -23,6 +23,7 @@ export function setupGallery() {
 		{
 			reorderWithinGroup: container.dataset.reorderWithinGroup === 'true',
 			scoreFullWidth: container.dataset.scoreFullWidth === 'true',
+			optimizeNeighbors: container.dataset.optimizeNeighbors === 'true',
 		},
 	);
 

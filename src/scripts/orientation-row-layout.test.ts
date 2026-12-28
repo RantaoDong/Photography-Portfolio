@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createOrientationRowLayout, type RowImageInput } from './orientation-row-layout';
+import { createGalleryRowScorer, optimizeGalleryRows } from './gallery-row-optimization.ts';
 
 const mixedImages: RowImageInput[] = [
 	{ width: 1600, height: 900 },
@@ -17,6 +18,74 @@ const mixedImages: RowImageInput[] = [
 ];
 
 describe('createOrientationRowLayout', () => {
+	it.each([390, 800, 1200])('balances Gallery rows and preserves every box at %ipx', (width) => {
+		const photos = [
+			...Array.from({ length: 4 }, () => ({ width: 3, height: 2 })),
+			...Array.from({ length: 4 }, () => ({ width: 2, height: 3 })),
+		];
+		const opts = { reorderWithinGroup: true, scoreFullWidth: true };
+		const baseline = createOrientationRowLayout(photos, width, opts);
+		const optimized = createOrientationRowLayout(photos, width, {
+			...opts,
+			optimizeNeighbors: true,
+		});
+		const rows = [...Map.groupBy(optimized.boxes, (box) => box.top).values()];
+		const gap = width <= 640 ? 4 : 10;
+		expect(optimized.boxes).toHaveLength(photos.length);
+		expect(new Set(optimized.boxes.map(({ left, top }) => `${left}:${top}`)).size).toBe(
+			photos.length,
+		);
+		optimized.boxes.forEach((box, i) => {
+			expect(box.width / box.height).toBeCloseTo(photos[i].width / photos[i].height, 8);
+		});
+		let bottom = -gap;
+		for (const row of rows.sort((a, b) => a[0].top - b[0].top)) {
+			expect(row[0].top).toBeCloseTo(bottom + gap);
+			let right = -gap;
+			for (const box of row.sort((a, b) => a.left - b.left)) {
+				expect(box.height).toBeCloseTo(row[0].height);
+				expect(box.left).toBeCloseTo(right + gap);
+				right = box.left + box.width;
+			}
+			expect(right).toBeCloseTo(width);
+			bottom = row[0].top + row[0].height;
+		}
+		const contrast = (boxes: typeof optimized.boxes) => {
+			const means = [...Map.groupBy(boxes, (box) => box.top)]
+				.sort(([a], [b]) => a - b)
+				.map(
+					([, row]) => row.reduce((sum, b) => sum + Math.log(b.width * b.height), 0) / row.length,
+				);
+			return Math.max(0, ...means.slice(1).map((mean, i) => Math.abs(mean - means[i])));
+		};
+		expect(contrast(optimized.boxes)).toBeLessThan(contrast(baseline.boxes));
+		expect(createOrientationRowLayout(photos, width, { ...opts, optimizeNeighbors: true })).toEqual(
+			optimized,
+		);
+	});
+
+	it('optimizes the combined actual-geometry objective, including donor and adjacent rows', () => {
+		const items = [...'LLPLLL'].map((orientation, index) => ({
+			index,
+			orientation: orientation === 'L' ? ('landscape' as const) : ('portrait' as const),
+			aspectRatio: orientation === 'L' ? 1.5 : 2 / 3,
+		}));
+		const initial = [items.slice(0, 2), items.slice(2, 3), items.slice(3)];
+		const scorer = createGalleryRowScorer<(typeof items)[number]>(
+			90_000,
+			(row) =>
+				(1200 - 10 * (row.length - 1)) / row.reduce((sum, item) => sum + item.aspectRatio, 0),
+		);
+		const optimized = optimizeGalleryRows(initial, scorer, true);
+		expect(scorer.score(optimized)).toBeLessThan(scorer.score(initial));
+		expect(
+			optimized
+				.flat()
+				.map(({ index }) => index)
+				.sort(),
+		).toEqual([0, 1, 2, 3, 4, 5]);
+		expect(optimized.every((row) => row.length > 1)).toBe(true);
+	});
 	it.each([
 		[1200, 6, [6]],
 		[800, 6, [3, 3]],
@@ -59,9 +128,13 @@ describe('createOrientationRowLayout', () => {
 			[...Map.groupBy(colorTone.boxes, (box) => box.top).values()].map((row) => row.length),
 		).toEqual([1, 5]);
 		expect(colorTone.boxes[0].width * colorTone.boxes[0].height).toBeCloseTo(112500);
-		expect(createOrientationRowLayout(photos, 1200, { ...options, scoreFullWidth: true })).toEqual(
-			colorTone,
-		);
+		expect(
+			createOrientationRowLayout(photos, 1200, {
+				...options,
+				scoreFullWidth: true,
+				optimizeNeighbors: true,
+			}),
+		).toEqual(colorTone);
 	});
 	it('preserves aspect ratios and never overlaps photographs', () => {
 		const layout = createOrientationRowLayout(mixedImages, 1200);
@@ -240,10 +313,12 @@ describe('createOrientationRowLayout', () => {
 		const initial = createOrientationRowLayout(firstBatch, 390, {
 			reorderWithinGroup: true,
 			scoreFullWidth: true,
+			optimizeNeighbors: true,
 		});
 		const expanded = createOrientationRowLayout([...firstBatch, ...secondBatch], 390, {
 			reorderWithinGroup: true,
 			scoreFullWidth: true,
+			optimizeNeighbors: true,
 		});
 
 		expect(expanded.boxes.slice(0, firstBatch.length)).toEqual(initial.boxes);

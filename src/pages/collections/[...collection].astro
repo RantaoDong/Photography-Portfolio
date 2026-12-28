@@ -151,7 +151,14 @@ export const getStaticPaths = async () =>
 
 				{
 					images.length > 0 ? (
-						<PhotoGrid images={images} groupByYear scoreFullWidth progressive batchSize={40} />
+						<PhotoGrid
+							images={images}
+							groupByYear
+							scoreFullWidth
+							optimizeNeighbors
+							progressive
+							batchSize={40}
+						/>
 					) : (
 						<p class="text-center text-gray-500 py-16">No photographs match these filters.</p>
 					)
