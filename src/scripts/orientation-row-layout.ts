@@ -1,3 +1,10 @@
+import {
+	DEFAULT_GALLERY_DENSITY,
+	GALLERY_DENSITIES,
+	type GalleryDensity,
+} from './gallery-density.ts';
+import { createGalleryRowScorer, optimizeGalleryRows } from './gallery-row-optimization.ts';
+
 export interface RowImageInput {
 	width: number;
 	height: number;
@@ -24,7 +31,11 @@ export interface RowLayoutOptions {
 	scoreFullWidth?: boolean;
 	/** Enable Gallery's bounded neighboring-row optimization. */
 	optimizeNeighbors?: boolean;
+	/** Gallery density only applies to the full-width neighboring-row optimizer. */
+	galleryDensity?: GalleryDensity;
 }
+
+type DensitySettings = (typeof GALLERY_DENSITIES)[GalleryDensity];
 
 type Orientation = 'landscape' | 'portrait';
 
@@ -67,9 +78,17 @@ export function createOrientationRowLayout(
 	const fullWidth = options.expandRowsToFullWidth !== false;
 	const optimizeNeighbors = fullWidth && options.optimizeNeighbors === true;
 	const scoreFullWidth = fullWidth && (options.scoreFullWidth === true || optimizeNeighbors);
+	const density =
+		GALLERY_DENSITIES[
+			optimizeNeighbors
+				? (options.galleryDensity ?? DEFAULT_GALLERY_DENSITY)
+				: DEFAULT_GALLERY_DENSITY
+		];
+	const scoring = { scoreFullWidth, density };
 	const scorer = optimizeNeighbors
-		? createGalleryRowScorer<IndexedImage>(targetAreaFor(containerWidth), (row) =>
-				calculateRowHeight(row, containerWidth),
+		? createGalleryRowScorer<IndexedImage>(
+				targetAreaFor(containerWidth, density.edgeScale),
+				(row) => calculateRowHeight(row, containerWidth),
 			)
 		: undefined;
 	let top = 0;
@@ -85,10 +104,10 @@ export function createOrientationRowLayout(
 			} satisfies IndexedImage;
 		});
 		const normalRows = options.reorderWithinGroup
-			? createBalancedRowsInSourceOrder(items, containerWidth, scoreFullWidth)
-			: createStableRows(items, containerWidth, scoreFullWidth);
+			? createBalancedRowsInSourceOrder(items, containerWidth, scoring)
+			: createStableRows(items, containerWidth, scoring);
 		const rows = scorer
-			? optimizeGalleryRows(normalRows, scorer, options.reorderWithinGroup === true)
+			? optimizeGalleryRows(normalRows, scorer, options.reorderWithinGroup === true, density)
 			: fullWidth
 				? repairPortraitOrphanRows(normalRows, containerWidth)
 				: normalRows;
@@ -182,42 +201,51 @@ function isReasonablePortraitPair(row: IndexedImage[], containerWidth: number) {
 function createBalancedRowsInSourceOrder(
 	items: IndexedImage[],
 	containerWidth: number,
-	scoreFullWidth: boolean,
+	scoring: RowScoring,
 ) {
 	const landscapeItems = items.filter((item) => item.orientation === 'landscape');
 	const portraitItems = items.filter((item) => item.orientation === 'portrait');
 	const rows = [
-		...partitionIntoBalancedRows(landscapeItems, containerWidth, scoreFullWidth),
-		...partitionIntoBalancedRows(portraitItems, containerWidth, scoreFullWidth),
+		...partitionIntoBalancedRows(landscapeItems, containerWidth, scoring),
+		...partitionIntoBalancedRows(portraitItems, containerWidth, scoring),
 	];
 
 	return rows.sort((first, second) => first[0].index - second[0].index);
 }
 
-function createStableRows(items: IndexedImage[], containerWidth: number, scoreFullWidth: boolean) {
+function createStableRows(items: IndexedImage[], containerWidth: number, scoring: RowScoring) {
 	const rows: IndexedImage[][] = [];
 	let run: IndexedImage[] = [];
 
 	for (const item of items) {
 		if (run.length > 0 && run[0].orientation !== item.orientation) {
-			rows.push(...partitionIntoBalancedRows(run, containerWidth, scoreFullWidth));
+			rows.push(...partitionIntoBalancedRows(run, containerWidth, scoring));
 			run = [];
 		}
 		run.push(item);
 	}
-	if (run.length > 0) rows.push(...partitionIntoBalancedRows(run, containerWidth, scoreFullWidth));
+	if (run.length > 0) rows.push(...partitionIntoBalancedRows(run, containerWidth, scoring));
 	return rows;
+}
+
+interface RowScoring {
+	scoreFullWidth: boolean;
+	density: DensitySettings;
 }
 
 function partitionIntoBalancedRows(
 	items: IndexedImage[],
 	containerWidth: number,
-	scoreFullWidth: boolean,
+	scoring: RowScoring,
 ) {
 	if (items.length === 0) return [];
 
 	const orientation = items[0].orientation;
-	const maximumItems = orientation === 'landscape' ? 5 : 8;
+	const maximumItems =
+		orientation === 'landscape'
+			? scoring.density.maxLandscapeItems
+			: scoring.density.maxPortraitItems;
+	const targetArea = targetAreaFor(containerWidth, scoring.density.edgeScale);
 	const costs = new Array<number>(items.length + 1).fill(Number.POSITIVE_INFINITY);
 	const nextCounts = new Array<number>(items.length).fill(1);
 	costs[items.length] = 0;
@@ -227,7 +255,13 @@ function partitionIntoBalancedRows(
 		for (let count = 1; count <= maximumItems && start + count <= items.length; count += 1) {
 			ratioSum += items[start + count - 1].aspectRatio;
 			const row = items.slice(start, start + count);
-			const rowCost = calculateRowCost(row, ratioSum, containerWidth, scoreFullWidth);
+			const rowCost = calculateRowCost(
+				row,
+				ratioSum,
+				containerWidth,
+				scoring.scoreFullWidth,
+				targetArea,
+			);
 			const totalCost = rowCost + costs[start + count];
 			if (totalCost < costs[start]) {
 				costs[start] = totalCost;
@@ -250,9 +284,9 @@ function calculateRowCost(
 	ratioSum: number,
 	containerWidth: number,
 	scoreFullWidth: boolean,
+	targetArea: number,
 ) {
 	const count = row.length;
-	const targetArea = targetAreaFor(containerWidth);
 	const displayedHeight = calculateDisplayHeight(row, containerWidth, scoreFullWidth);
 	const filledWidth = ratioSum * displayedHeight + gapFor(containerWidth) * (count - 1);
 	const fillRatio = Math.min(1, filledWidth / containerWidth);
@@ -295,11 +329,11 @@ function calculateTargetConstrainedHeight(row: IndexedImage[], containerWidth: n
 	return Math.min(exactHeight, maximumHeight);
 }
 
-function targetAreaFor(containerWidth: number) {
+function targetAreaFor(containerWidth: number, edgeScale = 1) {
 	// Narrow screens intentionally use small thumbnails so the same row-building
 	// algorithm can retain its multi-photo rhythm on a phone. Both modes still
 	// feed the same area objective for portrait and landscape images.
-	return targetEdgeFor(containerWidth) ** 2;
+	return (targetEdgeFor(containerWidth) * edgeScale) ** 2;
 }
 
 function targetEdgeFor(containerWidth: number) {
@@ -331,4 +365,3 @@ function validAspectRatio(width: number, height: number) {
 	}
 	return width / height;
 }
-import { createGalleryRowScorer, optimizeGalleryRows } from './gallery-row-optimization.ts';

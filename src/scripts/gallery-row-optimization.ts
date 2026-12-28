@@ -1,8 +1,8 @@
+import { DEFAULT_GALLERY_DENSITY, GALLERY_DENSITIES } from './gallery-density.ts';
+
 export const GALLERY_ROW_OPTIMIZATION = {
 	windowRows: 4,
 	passes: 2,
-	maxLandscapeItems: 5,
-	maxPortraitItems: 8,
 	maxMixedItems: 4,
 	areaWeight: 20,
 	rowCost: 0.5,
@@ -23,6 +23,11 @@ interface GalleryRowItem {
 	index: number;
 	aspectRatio: number;
 	orientation: 'landscape' | 'portrait';
+}
+
+interface RowLimits {
+	maxLandscapeItems: number;
+	maxPortraitItems: number;
 }
 
 interface RowMetrics {
@@ -121,6 +126,7 @@ interface Partition<T> {
 function partition<T extends GalleryRowItem>(
 	items: T[],
 	scorer: ReturnType<typeof createGalleryRowScorer<T>>,
+	limits: RowLimits,
 	left?: RowMetrics,
 	right?: RowMetrics,
 ) {
@@ -130,16 +136,16 @@ function partition<T extends GalleryRowItem>(
 		let landscapes = 0;
 		for (
 			let end = start + 1;
-			end <= items.length && end - start <= settings.maxPortraitItems;
+			end <= items.length && end - start <= limits.maxPortraitItems;
 			end++
 		) {
 			if (items[end - 1].orientation === 'landscape') landscapes++;
 			const count = end - start;
 			const maximum =
 				landscapes === 0
-					? settings.maxPortraitItems
+					? limits.maxPortraitItems
 					: landscapes === count
-						? settings.maxLandscapeItems
+						? limits.maxLandscapeItems
 						: settings.maxMixedItems;
 			if (count > maximum) break;
 			const row = items.slice(start, end);
@@ -174,6 +180,7 @@ export function optimizeGalleryRows<T extends GalleryRowItem>(
 	initial: T[][],
 	scorer: ReturnType<typeof createGalleryRowScorer<T>>,
 	reorder: boolean,
+	limits: RowLimits = GALLERY_DENSITIES[DEFAULT_GALLERY_DENSITY],
 ) {
 	const settings = GALLERY_ROW_OPTIMIZATION;
 	const rows = initial.slice();
@@ -206,7 +213,7 @@ export function optimizeGalleryRows<T extends GalleryRowItem>(
 				const key = order.map(({ index }) => index).join(',');
 				if (seen.has(key)) continue;
 				seen.add(key);
-				const proposal = partition(order, scorer, left, right);
+				const proposal = partition(order, scorer, limits, left, right);
 				if (proposal.cost < best.cost - settings.minimumImprovement) best = proposal;
 			}
 			if (best.rows !== current) {

@@ -146,6 +146,33 @@ export const getStaticPaths = async () =>
 								</a>
 							)
 						}
+						<div class="flex basis-full flex-col items-center sm:basis-auto sm:items-start">
+							<label for="gallery-photo-size" class="text-xs text-gray-500">
+								Photo size <span aria-hidden="true">·</span>
+								<span data-gallery-density-label aria-hidden="true" class="text-gray-800"
+									>Medium</span
+								>
+							</label>
+							<div class="flex w-36 items-center gap-2 text-gray-600">
+								<span aria-hidden="true" class="grid size-3 shrink-0 grid-cols-3 gap-px">
+									{Array.from({ length: 9 }, () => <span class="bg-current" />)}
+								</span>
+								<input
+									id="gallery-photo-size"
+									type="range"
+									min="0"
+									max="2"
+									step="1"
+									value="1"
+									data-gallery-density
+									aria-valuetext="Medium"
+									class="h-11 min-w-0 flex-1 cursor-pointer accent-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+								/>
+								<span aria-hidden="true" class="grid size-3 shrink-0 grid-cols-2 gap-px">
+									{Array.from({ length: 4 }, () => <span class="bg-current" />)}
+								</span>
+							</div>
+						</div>
 					</div>
 				</nav>
 

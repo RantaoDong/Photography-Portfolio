@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createOrientationRowLayout, type RowImageInput } from './orientation-row-layout';
+import { DEFAULT_GALLERY_DENSITY, parseGalleryDensity } from './gallery-density.ts';
 import { createGalleryRowScorer, optimizeGalleryRows } from './gallery-row-optimization.ts';
 
 const mixedImages: RowImageInput[] = [
@@ -18,6 +19,62 @@ const mixedImages: RowImageInput[] = [
 ];
 
 describe('createOrientationRowLayout', () => {
+	it('defaults to Medium and ignores preferences in other layout modes', () => {
+		const options = { reorderWithinGroup: true, optimizeNeighbors: true };
+		expect(parseGalleryDensity(null)).toBe(DEFAULT_GALLERY_DENSITY);
+		expect(parseGalleryDensity('invalid')).toBe(DEFAULT_GALLERY_DENSITY);
+		expect(parseGalleryDensity('0')).toBe(0);
+		expect(parseGalleryDensity('2')).toBe(2);
+		expect(createOrientationRowLayout(mixedImages, 374, { ...options, galleryDensity: 1 })).toEqual(
+			createOrientationRowLayout(mixedImages, 374, options),
+		);
+		for (const consumer of [
+			{ reorderWithinGroup: true },
+			{ ...options, expandRowsToFullWidth: false },
+		]) {
+			expect(
+				createOrientationRowLayout(mixedImages, 374, { ...consumer, galleryDensity: 2 }),
+			).toEqual(createOrientationRowLayout(mixedImages, 374, consumer));
+		}
+	});
+
+	it.each([320, 360, 375, 390, 414, 430, 800, 1200])(
+		'changes density while keeping the complete justified grid at a %ipx viewport',
+		(viewportWidth) => {
+			const width = viewportWidth - (viewportWidth >= 1024 ? 64 : viewportWidth >= 640 ? 48 : 16);
+			const first = Array.from({ length: 40 }, (_, i) => ({
+				width: i % 3 === 0 ? 2 : 3,
+				height: i % 3 === 0 ? 3 : 2,
+				group: '0:2026',
+			}));
+			const later = first.map((image, i) => ({ ...image, group: i < 10 ? '1:2026' : '1:2025' }));
+			const heights = [];
+			for (const galleryDensity of [0, 1, 2] as const) {
+				const options = { reorderWithinGroup: true, optimizeNeighbors: true, galleryDensity };
+				const initial = createOrientationRowLayout(first, width, options);
+				const expanded = createOrientationRowLayout([...first, ...later], width, options);
+				expect(expanded.boxes.slice(0, first.length)).toEqual(initial.boxes);
+				expect(expanded.boxes).toHaveLength(80);
+				const rows = [...Map.groupBy(expanded.boxes, (box) => box.top)].sort(([a], [b]) => a - b);
+				const gap = width <= 640 ? 4 : 10;
+				let bottom = -gap;
+				for (const [top, row] of rows) {
+					expect(top).toBeCloseTo(bottom + gap);
+					let right = -gap;
+					for (const box of row.sort((a, b) => a.left - b.left)) {
+						expect(box.left).toBeCloseTo(right + gap);
+						expect(box.width / box.height).toBeCloseTo(box.aspectRatio);
+						right = box.left + box.width;
+					}
+					expect(right).toBeCloseTo(width);
+					bottom = top + row[0].height;
+				}
+				heights.push(initial.containerHeight);
+			}
+			expect(heights[0]).toBeLessThan(heights[1]);
+			expect(heights[1]).toBeLessThan(heights[2]);
+		},
+	);
 	it.each([390, 800, 1200])('balances Gallery rows and preserves every box at %ipx', (width) => {
 		const photos = [
 			...Array.from({ length: 4 }, () => ({ width: 3, height: 2 })),
