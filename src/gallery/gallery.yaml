@@ -1675,9 +1675,9 @@ photos:
       subject_detail:
         - OpenHouse Stockholm 2026
     browse:
-      all: false
-      year: false
-      place: false
+      all: true
+      year: true
+      place: true
       subject: true
     featured: false
     published: true
@@ -1695,9 +1695,9 @@ photos:
       subject_detail:
         - OpenHouse Stockholm 2026
     browse:
-      all: false
-      year: false
-      place: false
+      all: true
+      year: true
+      place: true
       subject: true
     featured: false
     published: true
@@ -1715,9 +1715,9 @@ photos:
       subject_detail:
         - OpenHouse Stockholm 2026
     browse:
-      all: false
-      year: false
-      place: false
+      all: true
+      year: true
+      place: true
       subject: true
     featured: false
     published: true
