@@ -504,8 +504,9 @@ photos:
       year: true
       place: true
       subject: true
+      all: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0029
@@ -895,46 +896,6 @@ photos:
     technical: {}
     features: {}
     featured_order: 7
-  - id: photo-0050
-    file: photos/photo-0050.jpg
-    taxonomy:
-      year:
-        - '2026'
-      place:
-        - Uppsala
-      subject:
-        - Events
-      subject_detail:
-        - Uppsala Pride 2026
-    browse:
-      all: true
-      year: true
-      place: true
-      subject: true
-    featured: false
-    published: true
-    technical: {}
-    features: {}
-  - id: photo-0051
-    file: photos/photo-0051.jpg
-    taxonomy:
-      year:
-        - '2026'
-      place:
-        - Uppsala
-      subject:
-        - Events
-      subject_detail:
-        - Uppsala Pride 2026
-    browse:
-      all: true
-      year: true
-      place: true
-      subject: true
-    featured: false
-    published: true
-    technical: {}
-    features: {}
   - id: photo-0052
     file: photos/photo-0052.jpg
     taxonomy:
@@ -8569,7 +8530,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0473
@@ -8785,7 +8746,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0485
@@ -9535,7 +9496,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0526
@@ -10747,7 +10708,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: false
+    published: true
     technical: {}
     features: {}
   - id: photo-0591
@@ -11270,7 +11231,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0620
@@ -11560,7 +11521,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0635
@@ -11892,7 +11853,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0652
@@ -12072,7 +12033,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0662
@@ -12468,7 +12429,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0683
@@ -12528,7 +12489,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0686
@@ -12588,7 +12549,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0689
@@ -12668,7 +12629,7 @@ photos:
       place: true
       subject: true
     featured: false
-    published: true
+    published: false
     technical: {}
     features: {}
   - id: photo-0693
@@ -12722,6 +12683,154 @@ photos:
         - Events
       subject_detail:
         - Midsommar i Stockholm 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: false
+    technical: {}
+    features: {}
+  - id: photo-0696
+    file: photos/photo-0696.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - WashingtonDC
+      subject:
+        - Street/City
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0697
+    file: photos/photo-0697.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - WashingtonDC
+      subject:
+        - Street/City
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0698
+    file: photos/photo-0698.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Uppsala
+      subject:
+        - Events
+      subject_detail:
+        - Uppsala Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0699
+    file: photos/photo-0699.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Uppsala
+      subject:
+        - Events
+      subject_detail:
+        - Uppsala Pride 2026
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0700
+    file: photos/photo-0700.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Trieste
+      subject:
+        - Nature
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0701
+    file: photos/photo-0701.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Trieste
+      subject:
+        - Nature
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0702
+    file: photos/photo-0702.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Trieste
+      subject:
+        - Nature
+    browse:
+      all: true
+      year: true
+      place: true
+      subject: true
+    featured: false
+    published: true
+    technical: {}
+    features: {}
+  - id: photo-0703
+    file: photos/photo-0703.jpg
+    taxonomy:
+      year:
+        - '2026'
+      place:
+        - Gotland
+      subject:
+        - Nature
     browse:
       all: true
       year: true
